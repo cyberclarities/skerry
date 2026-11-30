@@ -222,7 +222,7 @@ A field-level change history: every edit, what field changed, what the old value
 
 ### Service Desk
 
-Shown when your administrator has turned on Service Desk tickets. The card lists each time the risk was sent to SolarWinds Service Desk, by whom, and whether it went, along with the incident number once someone records it.
+Shown when your administrator has turned on Service Desk tickets. While they are off, admins see a one-line note in its place pointing to Email Settings. The card lists each time the risk was sent to SolarWinds Service Desk, by whom, and whether it went, along with the incident number once someone records it.
 
 If you can edit the risk, the card has a **Send to Service Desk** button. It sends the saved record, so save any edits first. The service desk opens a new incident for every email, so a risk that has already gone shows **Send again** and asks before it sends. When the incident number arrives, type it in the box under the send and click **Save**.
 

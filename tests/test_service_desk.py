@@ -87,6 +87,24 @@ def test_ticketing_is_off_by_default_and_the_card_is_hidden(app):
     assert 'id="service-desk"' not in html
 
 
+def test_admins_are_told_where_to_turn_ticketing_on(app):
+    """Off by default leaves nothing on the risk page to say the feature
+    exists. Admins, who can turn it on, get a pointer; nobody else does."""
+    pk = _red_risk(app)
+    html = _admin(app).get(f"/risks/{pk}").get_data(as_text=True)
+    assert 'id="service-desk-off"' in html
+    assert 'href="/settings/email"' in html
+
+    _make_operator(app)
+    op = app.test_client()
+    _login(op, "op", OPERATOR_PW)
+    assert 'id="service-desk-off"' not in op.get(f"/risks/{pk}").get_data(as_text=True)
+
+    _configure(_admin(app))
+    html = _admin(app).get(f"/risks/{pk}").get_data(as_text=True)
+    assert 'id="service-desk-off"' not in html and 'id="service-desk"' in html
+
+
 def test_send_route_is_not_there_while_ticketing_is_off(app, outbox):
     pk = _red_risk(app)
     assert _admin(app).post(f"/risks/{pk}/ticket/send").status_code == 404

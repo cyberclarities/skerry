@@ -1,4 +1,5 @@
-{# Service Desk card on the risk page. Shown only when ticketing is on. #}
+{# Service Desk card on the risk page, when ticketing is on. When it is off,
+   admins see a one-line pointer to Email Settings instead. #}
 {% if ticket.enabled %}
 {% set sent_ok = ticket_sends | selectattr('ok') | list %}
 <div class="card shadow-sm mb-3" id="service-desk">
@@ -56,5 +57,14 @@
       {% endif %}
     {% endif %}
   </div>
+</div>
+{% elif current_user.is_admin %}
+{# Off by default, which leaves nothing on this page to say the feature
+   exists. Admins are the ones who can turn it on, so they get the pointer. #}
+<div class="alert alert-light border small py-2 mb-3" id="service-desk-off">
+  <i class="bi bi-send text-muted"></i>
+  Service Desk tickets are off. Turn them on under
+  <a href="{{ url_for('settings.email_settings') }}">Email Settings</a>
+  to send risks to SolarWinds Service Desk.
 </div>
 {% endif %}

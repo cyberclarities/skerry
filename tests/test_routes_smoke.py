@@ -417,3 +417,29 @@ def test_bulk_delete_bar_sits_above_the_cve_table(client):
     _load_sample(application)
     body = c.get("/ingest/cves?min_age=0").data.decode()
     assert body.index("Delete selected CVEs") < body.index('name="cve_ids"')
+
+
+def test_database_download_is_a_complete_consistent_copy(client):
+    """The backup is a snapshot sent from memory, not the live file.
+
+    Content-Length must match the body, or the browser reports a network
+    error, and the bytes must open as a database holding the register.
+    """
+    import sqlite3
+    c, _app = client
+    resp = c.get("/settings/db/download")
+    assert resp.status_code == 200
+    assert resp.headers["Content-Disposition"].startswith("attachment;")
+    assert int(resp.headers["Content-Length"]) == len(resp.data)
+    assert resp.data[:16] == b"SQLite format 3\x00"
+    assert resp.headers["X-Accel-Buffering"] == "no"
+
+    path = os.path.join(tempfile.mkdtemp(), "restored.db")
+    with open(path, "wb") as fh:
+        fh.write(resp.data)
+    conn = sqlite3.connect(path)
+    try:
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert conn.execute("SELECT count(*) FROM users").fetchone()[0] >= 1
+    finally:
+        conn.close()

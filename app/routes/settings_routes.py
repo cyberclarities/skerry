@@ -1,3 +1,4 @@
+import io
 import os
 import shutil
 import sqlite3
@@ -139,12 +140,51 @@ def db_download():
         request.remote_addr,
     )
     filename = f"risk_register_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.db"
-    return send_file(
-        db_path,
+
+    # Do not stream the live file. A write landing mid-download (the
+    # Spotlight sync, the daily snapshot, a user saving a risk) can change
+    # the file under the transfer, so the browser sees a body that does not
+    # match Content-Length and reports a network error, or worse, finishes
+    # with a torn copy that will not restore. Sending a path also hands the
+    # transfer to gunicorn's sendfile(), which misbehaves on Docker bind
+    # mounts. SQLite's backup API takes a consistent copy instead; it is
+    # sent from memory, the same way the Excel export is.
+    fd, snap_path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    try:
+        src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30)
+        dst = sqlite3.connect(snap_path)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        with open(snap_path, "rb") as fh:
+            payload = fh.read()
+    except (sqlite3.Error, OSError):
+        current_app.logger.exception("Database backup failed")
+        flash("The database backup could not be created. Check the server log.", "danger")
+        return _back("database")
+    finally:
+        try:
+            os.remove(snap_path)
+        except OSError:
+            pass
+
+    response = send_file(
+        io.BytesIO(payload),
         as_attachment=True,
         download_name=filename,
         mimetype="application/octet-stream",
+        max_age=0,
     )
+    response.headers["Cache-Control"] = "no-store"
+    # Behind Nginx (Stile), a response bigger than the proxy's memory buffers
+    # spills to a temp file. If the proxy cannot write that file, the
+    # download is cut off and the browser leaves a .crdownload behind. Ask
+    # Nginx to pass this one straight through instead. Caddy ignores it.
+    response.headers["X-Accel-Buffering"] = "no"
+    return response
 
 
 @settings_bp.route("/db/import", methods=["POST"])

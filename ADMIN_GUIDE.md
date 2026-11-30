@@ -445,7 +445,7 @@ Each tab shows active values in display order, with controls to add, edit, remov
 
 Two operations available to admins.
 
-**Download .db file:** streams the live SQLite database as a timestamped download (`risk_register_YYYYMMDD_HHMMSS.db`). Use this for manual backups and before any significant change.
+**Download .db file:** takes a consistent snapshot of the live SQLite database (SQLite backup API, safe while the app is writing) and downloads it (`risk_register_YYYYMMDD_HHMMSS.db`). Use this for manual backups and before any significant change.
 
 **Import & Replace:** uploads a `.db` file and replaces the live database. Before replacing, the platform validates that the uploaded file is a valid SQLite database containing the register's tables. It also auto-creates a timestamped backup of the current database before overwriting it. A file exported before the Spotlight ingest or the daily snapshot existed is accepted; the missing tables are created empty. The imported file brings its own snapshot history, so the dashboard trend and the briefing's month comparison reflect the imported register. See [Section 12](#12-migration-to-a-new-host) for migration workflow using this feature.
 
