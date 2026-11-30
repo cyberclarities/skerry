@@ -282,17 +282,23 @@ RAG_RED_THRESHOLD=15
 RAG_AMBER_THRESHOLD=9
 RISK_APPETITE_THRESHOLD=8
 
-# Mail. On Microsoft 365, use MAIL_TRANSPORT=graph and see section 7.3
-# instead of the SMTP lines. Leave everything blank to send no email.
+# Mail: leave blank to send no email
+# smtp, or graph for Microsoft 365 (section 7.3)
 MAIL_TRANSPORT=smtp
 MAIL_FROM=skerry@example.com
+
+# Microsoft Graph: a separate app registration from SSO, scoped in Exchange
+# to the MAIL_FROM mailbox. Certificate preferred; it wins if both are set.
+GRAPH_TENANT_ID=
+GRAPH_CLIENT_ID=
+GRAPH_CERT_PATH=
+GRAPH_CLIENT_SECRET=
 
 # SMTP
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
 SMTP_PASSWORD=
-SMTP_FROM=skerry@example.com
 SMTP_USE_TLS=true
 
 # Azure AD SSO: leave blank to disable
