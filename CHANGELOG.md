@@ -3,6 +3,35 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## 1.10 (2026-11-30)
+
+### Email through Microsoft 365
+- **Send through Microsoft Graph.** Set `MAIL_TRANSPORT=graph` and Skerry
+  signs in as its own app registration and sends as one shared mailbox. No
+  mailbox password, and no reliance on SMTP AUTH, which Microsoft turns off
+  by default for existing tenants at the end of December 2026.
+- **Scoped to one mailbox.** The send permission is granted in Exchange
+  Online with RBAC for Applications, limited to the From mailbox. The app
+  registration carries no Mail.Send permission in Entra, which would let it
+  send as anyone. ADMIN_GUIDE.md 7.3 has the steps and the check.
+- **Certificate or client secret.** A certificate is preferred; its key sits
+  in `secrets/`, mounted read-only and kept out of git and the image.
+- **Failures in words.** A wrong secret, an unknown app, a mailbox outside
+  the scope, or a missing certificate file each get a plain message on the
+  Service Desk card and in the log, with Microsoft's code on the end.
+- Everything that sent over SMTP sends the same way through Graph: the daily
+  notices, Service Desk tickets, and Send test.
+
+### Email settings
+- **`MAIL_FROM`** is the From address for either transport. `SMTP_FROM`
+  still works when it is blank.
+- **Email Settings names the transport** and, when mail is not set up, says
+  which setting is missing.
+- A Graph setup with a missing piece is logged at startup.
+
+### Upgrading
+- Rebuild: `docker compose up -d --build`. No settings change.
+
 ## 1.9 (2026-11-26)
 
 ### Service Desk tickets

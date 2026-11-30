@@ -8,6 +8,11 @@
 .env.*
 !.env.example
 
+# Private keys: the Graph mail certificate. Mounted at run time, never baked in.
+secrets/
+*.pem
+*.key
+
 # Runtime data: the SQLite database, its backups, and import temp files
 data/
 # Upgrade backups: database copies and a copy of .env (scripts/upgrade.sh)

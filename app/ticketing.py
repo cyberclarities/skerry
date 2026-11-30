@@ -18,7 +18,7 @@ from datetime import date
 from flask import current_app
 
 from app import app_settings as settings
-from app.email_utils import deliver, smtp_configured
+from app.email_utils import deliver, mail_configured, mail_problem
 
 log = logging.getLogger(__name__)
 
@@ -34,11 +34,11 @@ def status():
     """
     enabled = settings.get_bool(settings.TICKET_ENABLED)
     address = settings.get(settings.TICKET_ADDRESS).strip()
-    smtp = smtp_configured()
+    smtp = mail_configured()
     reason = None
     if not smtp:
         reason = ("Email is not configured on this server. An administrator "
-                  "needs to set SMTP_HOST in .env.")
+                  f"needs to finish the mail settings in .env: {mail_problem()}")
     elif not address:
         reason = "No Service Desk address is set. An administrator can add one under Email Settings."
     return {"enabled": enabled, "address": address, "smtp": smtp,

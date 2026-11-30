@@ -1,4 +1,5 @@
-"""SMTP email helpers. All functions are no-ops when SMTP is not configured."""
+"""Email helpers. Mail goes out over SMTP or Microsoft Graph, picked by
+MAIL_TRANSPORT. Every send is a no-op that says why when mail is not set up."""
 
 import logging
 import smtplib
@@ -56,8 +57,38 @@ Log in to review: {{ base_url }}/risks/{{ risk.id }}
 SMTP_TIMEOUT = 30
 
 
-def smtp_configured() -> bool:
-    return bool(current_app.config.get("SMTP_HOST"))
+TRANSPORTS = {"smtp": "SMTP", "graph": "Microsoft Graph"}
+
+
+def transport(cfg=None) -> str:
+    cfg = cfg if cfg is not None else current_app.config
+    return (cfg.get("MAIL_TRANSPORT") or "smtp").strip().lower()
+
+
+def mail_from(cfg=None) -> str:
+    """The From address. MAIL_FROM, or SMTP_FROM from a 1.9 .env."""
+    cfg = cfg if cfg is not None else current_app.config
+    return (cfg.get("MAIL_FROM") or cfg.get("SMTP_FROM") or "").strip()
+
+
+def mail_problem(cfg=None):
+    """Why mail cannot go, in words for an admin, or None when it can."""
+    cfg = cfg if cfg is not None else current_app.config
+    kind = transport(cfg)
+    if kind == "smtp":
+        return None if cfg.get("SMTP_HOST") else "SMTP_HOST is blank."
+    if kind == "graph":
+        from app import graph_mail
+        return graph_mail.problem(cfg, mail_from(cfg))
+    return f"MAIL_TRANSPORT is '{kind}'. Use smtp or graph."
+
+
+def mail_configured(cfg=None) -> bool:
+    return mail_problem(cfg) is None
+
+
+# The 1.9 name. Kept so nothing that imports it breaks.
+smtp_configured = mail_configured
 
 
 def _send(to_addresses: list[str], subject: str, body: str) -> bool:
@@ -70,13 +101,18 @@ def deliver(to_addresses: list[str], subject: str, body: str):
     it, or the reason it did not, so a page can tell the person who pressed
     the button what went wrong."""
     cfg = current_app.config
-    if not cfg.get("SMTP_HOST"):
-        log.debug("SMTP not configured; skipping email to %s", to_addresses)
-        return "Email is not configured on this server (SMTP_HOST is blank)."
+    problem = mail_problem(cfg)
+    if problem:
+        log.debug("Mail not configured (%s); skipping email to %s", problem, to_addresses)
+        return f"Email is not configured on this server: {problem}"
+
+    sender = mail_from(cfg)
+    if transport(cfg) == "graph":
+        return _deliver_graph(cfg, sender, to_addresses, subject, body)
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"] = cfg["SMTP_FROM"]
+    msg["From"] = sender
     msg["To"] = ", ".join(to_addresses)
     msg.attach(MIMEText(body, "plain"))
 
@@ -95,7 +131,7 @@ def deliver(to_addresses: list[str], subject: str, body: str):
         if cfg.get("SMTP_USER"):
             server.login(cfg["SMTP_USER"], cfg["SMTP_PASSWORD"])
 
-        server.sendmail(cfg["SMTP_FROM"], to_addresses, msg.as_string())
+        server.sendmail(sender, to_addresses, msg.as_string())
         log.info("Email sent to %s: %s", to_addresses, subject)
         return None
     except Exception as exc:
@@ -107,6 +143,20 @@ def deliver(to_addresses: list[str], subject: str, body: str):
                 server.quit()
             except Exception:  # noqa: BLE001  # nosec B110 -- connection already gone
                 pass
+
+
+def _deliver_graph(cfg, sender, to_addresses, subject, body):
+    from app import graph_mail
+    try:
+        graph_mail.send(cfg, sender, to_addresses, subject, body)
+    except graph_mail.GraphMailError as exc:
+        log.error("Failed to send email to %s via Graph: %s", to_addresses, exc)
+        return str(exc)
+    except Exception as exc:  # noqa: BLE001 -- a send must never break the page or the nightly job
+        log.exception("Unexpected error sending email to %s via Graph", to_addresses)
+        return f"Sending through Microsoft Graph failed: {exc}"
+    log.info("Email sent via Graph to %s: %s", to_addresses, subject)
+    return None
 
 
 def _emails_for_name(name: str) -> list[str]:

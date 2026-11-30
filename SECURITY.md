@@ -52,6 +52,11 @@ test in `tests/test_security_fixes.py`.
 - Notification email goes only to active users, matched exactly by name or
   email; an owner field cannot route risk details to an outside address
   *(tested)*. SMTP connections verify the server certificate *(tested)*
+- Microsoft 365 mail goes through Graph as one shared mailbox. The send
+  permission is granted in Exchange RBAC for Applications, scoped to that
+  mailbox, never tenant-wide in Entra. Certificate credentials are preferred;
+  the key file is mounted read-only and excluded from git and the image. The
+  client secret never reaches the log *(tested)*
 - Front-end libraries load with subresource integrity hashes, so a modified
   CDN response is refused by the browser *(tested)*
 - The container runs as an unprivileged user (uid 10001), and `.dockerignore`

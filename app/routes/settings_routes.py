@@ -327,7 +327,7 @@ def email_settings():
     for why."""
     from app import app_settings as s
     from app import ticketing
-    from app.email_utils import smtp_configured
+    from app.email_utils import TRANSPORTS, mail_configured, mail_from, mail_problem, transport
 
     if request.method == "POST":
         form = request.form
@@ -373,8 +373,10 @@ def email_settings():
         fields_on=s.ticket_fields(),
         optional_fields=s.TICKET_OPTIONAL_FIELDS,
         notices={k: (label, s.get_bool(k)) for k, label in s.NOTICES.items()},
-        smtp=smtp_configured(),
-        smtp_from=current_app.config.get("SMTP_FROM", ""),
+        smtp=mail_configured(),
+        smtp_from=mail_from(),
+        mail_transport=TRANSPORTS.get(transport(), transport()),
+        mail_problem=mail_problem(),
         last_when=when,
         last_who=who,
     )

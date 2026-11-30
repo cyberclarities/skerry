@@ -1,6 +1,6 @@
 # Skerry Administrator Guide
 
-**Version:** 1.9  
+**Version:** 1.10  
 **Platform:** Flask 3.1 · Gunicorn 26 · Caddy 2.11 · SQLite · Docker Compose  
 **Audience:** IT administrators responsible for deployment, maintenance, and user access
 
@@ -72,7 +72,7 @@ The internal port (default: 5000) is only reachable inside Docker's private netw
 
 | Job | When | Runs only if |
 |---|---|---|
-| Notification email | 7:00 AM, container time | `SMTP_HOST` is set |
+| Notification email | 7:00 AM, container time | Mail is configured: `SMTP_HOST` set, or the Graph settings complete (section 7.3) |
 | Spotlight sync | `SPOTLIGHT_SYNC_HOUR`:`SPOTLIGHT_SYNC_MINUTE`, default 05:30 | `SPOTLIGHT_SYNC_ENABLED=true` |
 | Register snapshot | The first request of each UTC day | Always |
 
@@ -132,7 +132,8 @@ skerry/
 │   ├── config.py           Configuration class (reads from env)
 │   ├── seed.py             NIST CSF 2.0 data and default lookup values
 │   ├── scoring.py          Risk scoring helpers
-│   ├── email_utils.py      SMTP notification logic
+│   ├── email_utils.py      Notification email; picks SMTP or Graph
+│   ├── graph_mail.py       Sending through Microsoft Graph (section 7.3)
 │   ├── ticketing.py        Service Desk ticket email
 │   ├── app_settings.py     Settings kept in the database (Email Settings page)
 │   ├── decorators.py       Role enforcement decorators
@@ -281,7 +282,12 @@ RAG_RED_THRESHOLD=15
 RAG_AMBER_THRESHOLD=9
 RISK_APPETITE_THRESHOLD=8
 
-# SMTP: leave blank to disable email notifications
+# Mail. On Microsoft 365, use MAIL_TRANSPORT=graph and see section 7.3
+# instead of the SMTP lines. Leave everything blank to send no email.
+MAIL_TRANSPORT=smtp
+MAIL_FROM=skerry@example.com
+
+# SMTP
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
@@ -491,7 +497,7 @@ Everyone can view the **Spotlight Ingest** queue. Operators and admins work it.
 
 ## 7. Email Notifications
 
-Email notifications are optional. The scheduler only runs when `SMTP_HOST` is set in `.env`.
+Email notifications are optional. The scheduler only runs when mail is configured in `.env`, over SMTP or, on Microsoft 365, through Microsoft Graph (section 7.3).
 
 When configured, the scheduler fires daily at 7:00 AM (container local time) and sends three types of notifications:
 
@@ -503,30 +509,33 @@ When configured, the scheduler fires daily at 7:00 AM (container local time) and
 
 **Recipient resolution:** The platform matches the Risk Owner or Action Owner field against the Full Name or email of an **active user**, ignoring case. It never mails an address that is not a user's, so an owner field cannot send risk details outside the user list. With no match, the notification is skipped and a warning is logged (`Cannot resolve notification recipient`). Nobody sees an error, so check the log. Closed risks get no notifications. Accepted risks get the review-due reminder, because the review is what keeps an acceptance from standing forever, but no overdue or board escalation notices.
 
-Configure SMTP in `.env`:
+**On Microsoft 365, use [7.3](#73-microsoft-365-through-microsoft-graph) and skip this block.** For any other mail server, configure SMTP in `.env`:
 
 ```env
+MAIL_TRANSPORT=smtp
+MAIL_FROM=skerry@example.com
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=notifications@example.com
 SMTP_PASSWORD=your-smtp-password
-SMTP_FROM=skerry@example.com
 SMTP_USE_TLS=true
 ```
+
+`SMTP_FROM` from a 1.9 `.env` still works when `MAIL_FROM` is blank.
 
 Verify notifications are working after 7:00 AM:
 
 ```bash
-docker compose logs web | grep -i "email\|notif\|smtp"
+docker compose logs web | grep -i "email\|notif\|smtp\|graph"
 ```
 
 Each notice can be switched off under **Admin > Email Settings**. All three are on until someone changes them.
 
-The mail server gets 30 seconds to answer before a send is given up.
+The mail server, or Microsoft, gets 30 seconds to answer before a send is given up.
 
 ### 7.1 Email Settings
 
-**Admin > Email Settings** holds what Skerry sends. The SMTP server and password stay in `.env`: this page's settings live in the database, and the database can be downloaded from the Settings page.
+**Admin > Email Settings** holds what Skerry sends, and names the transport and From address in use. The mail server and its credentials stay in `.env`: this page's settings live in the database, and the database can be downloaded from the Settings page.
 
 - **Send risks to the Service Desk.** On or off. Off by default. Cannot be switched on without an address.
 - **Service Desk address.** Where tickets go. See 7.2.
@@ -548,8 +557,8 @@ SolarWinds Service Desk (SWSD) opens an incident from any email sent to its drop
 **Set up on the SWSD side:**
 
 1. **Create a category dropbox.** Setup > Service Desk > Categories, pick or create a category such as "Security > Risk Register", and create its dropbox email. Set the category's default assignee and tags. Use that address in Email Settings, so incidents land in the right queue.
-2. **Allow Skerry's sender.** If SWSD's Email Settings use an allowed list, add the `SMTP_FROM` address. Otherwise nothing arrives and nothing tells you why.
-3. **Use a mailbox someone watches for `SMTP_FROM`.** The sender becomes the incident's requester, so SWSD sends its "incident created" notice, with the incident number, back to that address.
+2. **Allow Skerry's sender.** If SWSD's Email Settings use an allowed list, add the `MAIL_FROM` address. Otherwise nothing arrives and nothing tells you why.
+3. **Use a mailbox someone watches for `MAIL_FROM`.** The sender becomes the incident's requester, so SWSD sends its "incident created" notice, with the incident number, back to that address.
 4. **Priority.** The subject carries the rating, as `SKR-042 [RED] New risk: ...`. Whether a word in the subject can set priority in SWSD is an SWSD admin question.
 
 **On the risk page,** admins and operators who can edit the risk see a Service Desk card. **Send to Service Desk** sends the saved record, not unsaved edits on the form. A risk already sent shows **Send again**, which asks first, because it opens a second incident; the server refuses a resend that was not confirmed. Each attempt, sent or failed, is listed on the card and in the risk's audit log (`ticket_sent` or `ticket_failed`), with a box for the SWSD incident number. Viewers see the card and the incident numbers, not the button.
@@ -557,6 +566,110 @@ SolarWinds Service Desk (SWSD) opens an incident from any email sent to its drop
 **Auto-send** happens after the risk is saved. If the mail server fails, the risk is still saved, the failure is recorded on the card, and the person who saved it sees a warning.
 
 **Deleting a risk** keeps its send history alongside its audit and trend history, under the same deleted-risk key, so the next risk created never inherits it.
+
+### 7.3 Microsoft 365 through Microsoft Graph
+
+Use this on a Microsoft 365 tenant. Skerry signs in as its own app and sends as one shared mailbox through Microsoft Graph. There is no mailbox password, and it does not need SMTP AUTH left on in the tenant. Microsoft turns SMTP AUTH Basic authentication off by default for existing tenants at the end of December 2026 ([Exchange Team Blog, Jan 27 2026](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835)).
+
+**The permission is granted in Exchange, scoped to one mailbox. Not in Entra.** A `Mail.Send` application permission under API permissions in Entra lets the app send as anyone in the tenant, the CEO included. Entra and Exchange grants add together, so an Entra grant would also override the scope set below and the scope would protect nothing ([Microsoft Learn, RBAC for Applications](https://learn.microsoft.com/Exchange/permissions-exo/application-rbac)). The app registration should list no Mail permissions at all.
+
+**Who does what.** Steps 2 and 3 need an Entra role that can register apps (Application Administrator or Cloud Application Administrator). Steps 4 and 5 need Exchange Administrator in Entra and the Organization Management role group in Exchange, with the `ExchangeOnlineManagement` PowerShell module.
+
+#### 1. Create the sending mailbox
+
+A shared mailbox, for example `skerry@yourdomain.com`. A shared mailbox needs no license. Give the people who watch it Full Access: the Service Desk sends its "incident created" notice here (7.2), and Skerry keeps a copy of everything it sends in Sent Items.
+
+#### 2. Register the app
+
+Entra admin center > **App registrations** > **New registration**.
+
+- Name: `Skerry Mail`. Single tenant. No redirect URI.
+- This is a second registration, separate from the SSO one in section 8. SSO signs people in; this one acts alone with nobody signed in. Different privilege, different credential.
+- Note the **Application (client) ID** and the **Directory (tenant) ID** from the Overview page.
+- Under **API permissions**, remove the default `User.Read`. Add nothing.
+
+#### 3. Give it a credential
+
+**A certificate is the better choice.** On the Docker host, in the install folder:
+
+```bash
+cd /opt/skerry
+openssl req -x509 -newkey rsa:2048 -nodes -days 730 -subj "/CN=Skerry Mail" \
+  -keyout secrets/skerry-mail.key -out secrets/skerry-mail.crt
+cat secrets/skerry-mail.key secrets/skerry-mail.crt > secrets/skerry-mail.pem
+rm secrets/skerry-mail.key
+chmod 400 secrets/skerry-mail.pem
+sudo chown 10001 secrets/skerry-mail.pem    # the container's user
+```
+
+Then upload `secrets/skerry-mail.crt`, the public half, under the app's **Certificates & secrets** > **Certificates**. The `.pem` holds the private key and never leaves the host. The `secrets/` folder is mounted read-only into the container at `/app/secrets`, and kept out of git and out of the image. Put the expiry date, two years out, on someone's calendar.
+
+**Or a client secret.** **Certificates & secrets** > **Client secrets** > **New client secret**. Copy the **Value** column, not the Secret ID, into `GRAPH_CLIENT_SECRET`. Note when it expires. A secret sits in `.env` in plain text; a certificate's key sits in a file only the container's user can read. That is the difference.
+
+#### 4. Scope the app to the mailbox in Exchange
+
+The two IDs here come from **Enterprise applications** > **Skerry Mail**, not from App registrations. The Object ID differs between the two pages, and Microsoft's instructions call this out.
+
+```powershell
+Connect-ExchangeOnline
+
+New-ServicePrincipal -AppId <Application ID> -ObjectId <Object ID from Enterprise applications> -DisplayName "Skerry Mail"
+
+New-ManagementScope -Name "Skerry Mail sender" `
+  -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'skerry@yourdomain.com'"
+
+New-ManagementRoleAssignment -Name "Skerry Mail send" -App <Application ID> `
+  -Role "Application Mail.Send" -CustomResourceScope "Skerry Mail sender"
+```
+
+#### 5. Prove the scope
+
+```powershell
+Test-ServicePrincipalAuthorization -Identity <Application ID> -Resource skerry@yourdomain.com
+Test-ServicePrincipalAuthorization -Identity <Application ID> -Resource someone.else@yourdomain.com
+```
+
+The first shows `Application Mail.Send` with `InScope` True. The second must show False. If the second shows True, the scope filter is wrong; fix it before going on. This test skips Exchange's cache. Graph itself can take 30 minutes to 2 hours to catch up after a change.
+
+#### 6. Set `.env` and restart
+
+```env
+MAIL_TRANSPORT=graph
+MAIL_FROM=skerry@yourdomain.com
+GRAPH_TENANT_ID=<Directory (tenant) ID>
+GRAPH_CLIENT_ID=<Application (client) ID>
+GRAPH_CERT_PATH=/app/secrets/skerry-mail.pem
+# or, instead of the certificate:
+# GRAPH_CLIENT_SECRET=<secret Value>
+```
+
+```bash
+docker compose up -d
+docker compose logs web | grep -i "email is not sending"   # silent when the settings are complete
+```
+
+The web container needs outbound HTTPS to `login.microsoftonline.com` and `graph.microsoft.com`. If the host sits behind a proxy, set `HTTPS_PROXY` in `.env`.
+
+#### 7. Send one
+
+**Admin > Email Settings** should read "Messages go out through Microsoft Graph from skerry@yourdomain.com". With a Service Desk address saved, **Send test** sends a real message and shows Microsoft's answer if it fails. A sent message also lands in the shared mailbox's Sent Items, which is the quickest proof it went.
+
+#### When it fails
+
+The page shows what Microsoft said, in words, with Microsoft's code on the end:
+
+| The message says | Fix |
+|---|---|
+| Microsoft refused to let Skerry send as ... | The Exchange scope does not cover `MAIL_FROM`, or it changed under two hours ago. Run step 5. Check that `MAIL_FROM` and the filter name the same address. |
+| No mailbox ... was found | `MAIL_FROM` is not a mailbox in this tenant. |
+| The client secret is wrong / has expired | Copy the secret's Value again, or create a new secret. |
+| No app with GRAPH_CLIENT_ID was found | Wrong client ID, or the right one in the wrong tenant. |
+| The certificate was not accepted | The `.crt` was not uploaded to the app registration, or a different one was. |
+| Cannot read GRAPH_CERT_PATH | The path is the one inside the container (`/app/secrets/...`), and the file must be readable by uid 10001. |
+
+#### Renewing the certificate
+
+Make a new certificate as in step 3 under a new name, upload its `.crt`, point `GRAPH_CERT_PATH` at the new `.pem`, and restart. An app registration can hold both certificates at once, so there is no gap. Then delete the old certificate from the app registration and the old `.pem` from the host.
 
 ---
 
@@ -674,7 +787,7 @@ Three items, in order of priority:
 
 **The database** (`./data/risk_register.db`): contains everything: all risks, vulnerability findings, users, audit trail, trend history, daily register snapshots, lookup list customizations, NIST reference data, and the Spotlight queue with its sync history. This is the only file that changes during normal operation.
 
-**The `.env` file:** contains your `SECRET_KEY`, SMTP credentials, OIDC secret, and Falcon API key. If you lose the `SECRET_KEY`, all existing user sessions are invalidated (users will need to log in again; no data is lost). Store `.env` separately from the database: in a secrets manager, a secure document store, or a separate backup location. Do not keep it only on the Docker host.
+**The `.env` file:** contains your `SECRET_KEY`, mail credentials, OIDC secret, and Falcon API key. If you send through Graph with a certificate, back up `secrets/` the same way and keep it just as close. If you lose the `SECRET_KEY`, all existing user sessions are invalidated (users will need to log in again; no data is lost). Store `.env` separately from the database: in a secrets manager, a secure document store, or a separate backup location. Do not keep it only on the Docker host.
 
 **Caddy's CA volume** (`caddy_data`): holds the internal CA that issued your TLS certificate. This volume survives `docker compose down` automatically. If the volume is lost, Caddy generates a new CA on next start, but all workstations that trusted the old CA root will need to trust the new one. See [Appendix A](#appendix-a-trusting-caddys-root-ca). Back it up before host maintenance:
 
@@ -974,7 +1087,15 @@ Check scheduler output in logs after 7:00 AM:
 docker compose logs web | grep -i "email\|smtp\|notif\|scheduler"
 ```
 
-If the scheduler started but emails are not arriving, confirm SMTP credentials are correct. Test manually from the host:
+If mail is not configured, the scheduler never starts the notification job. On Graph, the startup log says what is missing:
+
+```bash
+docker compose logs web | grep "Email is not sending"
+```
+
+On Graph, a failed send names the cause in the log and on the Service Desk card; see the table at the end of [7.3](#73-microsoft-365-through-microsoft-graph).
+
+On SMTP, if the scheduler started but emails are not arriving, confirm the SMTP credentials are correct. Test manually from the host:
 
 ```bash
 python3 -c "
@@ -1165,11 +1286,17 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `RAG_RED_THRESHOLD` | `15` | Residual score at or above this value is RED. |
 | `RAG_AMBER_THRESHOLD` | `9` | Residual score at or above this value is AMBER (and below RED threshold). |
 | `RISK_APPETITE_THRESHOLD` | `8` | Residual score above this value is flagged as exceeding risk appetite. |
-| `SMTP_HOST` | _(blank)_ | SMTP server hostname. Leave blank to disable all email notifications. |
+| `MAIL_TRANSPORT` | `smtp` | `smtp`, or `graph` for Microsoft 365. See [7.3](#73-microsoft-365-through-microsoft-graph). |
+| `MAIL_FROM` | _(blank)_ | From address for either transport. On Graph, the shared mailbox the app is scoped to. Blank falls back to `SMTP_FROM`. |
+| `GRAPH_TENANT_ID` | _(blank)_ | Directory (tenant) ID. Graph only. |
+| `GRAPH_CLIENT_ID` | _(blank)_ | Application (client) ID of the mail app registration, not the SSO one. Graph only. |
+| `GRAPH_CERT_PATH` | _(blank)_ | Path inside the container to a PEM file holding the private key and certificate, normally `/app/secrets/skerry-mail.pem`. Wins over the secret when both are set. |
+| `GRAPH_CLIENT_SECRET` | _(blank)_ | Client secret Value, if not using a certificate. Rotate before it expires. |
+| `SMTP_HOST` | _(blank)_ | SMTP server hostname. With `MAIL_TRANSPORT=smtp`, blank disables all email. |
 | `SMTP_PORT` | `587` | SMTP port. Use 465 with `SMTP_USE_TLS=false` for implicit TLS. |
 | `SMTP_USER` | _(blank)_ | SMTP authentication username. |
 | `SMTP_PASSWORD` | _(blank)_ | SMTP authentication password. |
-| `SMTP_FROM` | `skerry@localhost` | From address on outbound notifications. |
+| `SMTP_FROM` | `skerry@localhost` | From address, read only when `MAIL_FROM` is blank. Kept so a 1.9 `.env` keeps working. |
 | `SMTP_USE_TLS` | `true` | `true` = STARTTLS on the configured port. `false` = implicit TLS (SMTP_SSL). |
 | `OIDC_CLIENT_ID` | _(blank)_ | Azure AD Application (client) ID. Leave blank to disable SSO entirely. |
 | `OIDC_CLIENT_SECRET` | _(blank)_ | Azure AD client secret value. Rotate before expiration. |

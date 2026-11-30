@@ -94,6 +94,18 @@ class Config:
     SMTP_FROM = os.environ.get("SMTP_FROM", "skerry@localhost")
     SMTP_USE_TLS = _flag("SMTP_USE_TLS", "true")
 
+    # Mail transport: smtp (the default) or graph. Graph sends as MAIL_FROM
+    # through Microsoft Graph with app-only auth; see ADMIN_GUIDE.md 7.3.
+    MAIL_TRANSPORT = os.environ.get("MAIL_TRANSPORT", "smtp").strip().lower()
+    # The From address for either transport. Blank falls back to SMTP_FROM,
+    # so a 1.9 .env keeps working.
+    MAIL_FROM = os.environ.get("MAIL_FROM", "")
+    GRAPH_TENANT_ID = os.environ.get("GRAPH_TENANT_ID", "")
+    GRAPH_CLIENT_ID = os.environ.get("GRAPH_CLIENT_ID", "")
+    # One of the two. The certificate wins when both are set.
+    GRAPH_CERT_PATH = os.environ.get("GRAPH_CERT_PATH", "")
+    GRAPH_CLIENT_SECRET = os.environ.get("GRAPH_CLIENT_SECRET", "")
+
     # OIDC (optional)
     OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "")
     OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")

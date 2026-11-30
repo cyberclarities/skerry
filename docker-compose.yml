@@ -3,6 +3,8 @@ services:
     build: .
     volumes:
       - ./data:/app/data
+      # Graph mail certificate (ADMIN_GUIDE.md 7.3). Read-only; out of git and the image.
+      - ./secrets:/app/secrets:ro
     env_file:
       - .env
     restart: unless-stopped

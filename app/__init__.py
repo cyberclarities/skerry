@@ -139,8 +139,16 @@ def create_app(config_class=Config):
         from .spotlight.ingest import mark_interrupted_runs
         mark_interrupted_runs()
 
+    # Say at startup when mail is half set up, so it shows in the log before
+    # anyone presses Send. A blank SMTP setup is the shipped default, not a fault.
+    from .email_utils import mail_configured, mail_problem, transport
+    mail_ok = mail_configured(app.config)
+    if not mail_ok and transport(app.config) != "smtp":
+        logging.getLogger(__name__).warning(
+            "Email is not sending: %s See ADMIN_GUIDE.md section 7.", mail_problem(app.config))
+
     # Background scheduler for email notifications and the Spotlight pull
-    if app.config.get("SMTP_HOST") or app.config.get("SPOTLIGHT_SYNC_ENABLED"):
+    if mail_ok or app.config.get("SPOTLIGHT_SYNC_ENABLED"):
         _start_scheduler(app)
 
     # Template globals
@@ -181,7 +189,8 @@ def _start_scheduler(app):
 
         scheduler = BackgroundScheduler()
 
-        if app.config.get("SMTP_HOST"):
+        from .email_utils import mail_configured
+        if mail_configured(app.config):
             from .email_utils import run_daily_notifications
             scheduler.add_job(
                 func=run_daily_notifications,

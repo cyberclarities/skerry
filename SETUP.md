@@ -72,12 +72,28 @@ If any group var is set, users not in a listed group are denied.
 
 ## Email notifications (optional)
 
+On Microsoft 365, send through Microsoft Graph, not `smtp.office365.com`
+with a password. Microsoft turns SMTP AUTH Basic authentication off by
+default for existing tenants at the end of December 2026. The tenant setup,
+an app registration and a scope in Exchange, is in ADMIN_GUIDE.md 7.3.
+
 ```env
-SMTP_HOST=smtp.office365.com
+MAIL_TRANSPORT=graph
+MAIL_FROM=skerry@yourdomain.com
+GRAPH_TENANT_ID=...
+GRAPH_CLIENT_ID=...
+GRAPH_CERT_PATH=/app/secrets/skerry-mail.pem
+```
+
+Any other mail server:
+
+```env
+MAIL_TRANSPORT=smtp
+MAIL_FROM=skerry@yourdomain.com
+SMTP_HOST=smtp.example.com
 SMTP_PORT=587
-SMTP_USER=skerry@yourdomain.com
+SMTP_USER=...
 SMTP_PASSWORD=...
-SMTP_FROM=skerry@yourdomain.com
 SMTP_USE_TLS=true
 ```
 

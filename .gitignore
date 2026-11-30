@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Private keys, such as the Graph mail certificate. Only the folder is tracked.
+secrets/*
+!secrets/.gitkeep
+
 # Runtime data — the SQLite database and anything else the app writes.
 data/*
 !data/.gitkeep
