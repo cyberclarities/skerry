@@ -285,7 +285,7 @@ RISK_APPETITE_THRESHOLD=8
 # Mail: leave blank to send no email
 # smtp, or graph for Microsoft 365 (section 7.3)
 MAIL_TRANSPORT=smtp
-MAIL_FROM=skerry@example.com
+MAIL_FROM=risk-register@example.com
 # The name in subject tags and ticket text, and the SMTP sender name
 MAIL_NAME=Risk Register
 
@@ -521,7 +521,7 @@ When configured, the scheduler fires daily at 7:00 AM (container local time) and
 
 ```env
 MAIL_TRANSPORT=smtp
-MAIL_FROM=skerry@example.com
+MAIL_FROM=risk-register@example.com
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=notifications@example.com
@@ -566,8 +566,9 @@ SolarWinds Service Desk (SWSD) opens an incident from any email sent to its drop
 
 1. **Create a category dropbox.** Setup > Service Desk > Categories, pick or create a category such as "Security > Risk Register", and create its dropbox email. Set the category's default assignee and tags. Use that address in Email Settings, so incidents land in the right queue.
 2. **Allow Skerry's sender.** If SWSD's Email Settings use an allowed list, add the `MAIL_FROM` address. Otherwise nothing arrives and nothing tells you why.
-3. **Use a mailbox someone watches for `MAIL_FROM`.** The sender becomes the incident's requester, so SWSD sends its "incident created" notice, with the incident number, back to that address.
-4. **Priority.** The subject carries the rating, as `SKR-042 [RED] New risk: ...`. Whether a word in the subject can set priority in SWSD is an SWSD admin question.
+3. **Keep the two addresses apart.** `MAIL_FROM` is the mailbox Skerry sends from; the Service Desk address is SWSD's dropbox. They must not be the same address, or a ticket mails itself.
+4. **Use a mailbox someone watches for `MAIL_FROM`.** The sender becomes the incident's requester, so SWSD sends its "incident created" notice, with the incident number, back to that address.
+5. **Priority.** The subject carries the rating, as `SKR-042 [RED] New risk: ...`. Whether a word in the subject can set priority in SWSD is an SWSD admin question.
 
 **On the risk page,** admins and operators who can edit the risk see a Service Desk card. **Send to Service Desk** sends the saved record, not unsaved edits on the form. A risk already sent shows **Send again**, which asks first, because it opens a second incident; the server refuses a resend that was not confirmed. Each attempt, sent or failed, is listed on the card and in the risk's audit log (`ticket_sent` or `ticket_failed`), with a box for the SWSD incident number. Viewers see the card and the incident numbers, not the button.
 
@@ -585,7 +586,7 @@ Use this on a Microsoft 365 tenant. Skerry signs in as its own app and sends as 
 
 #### 1. Create the sending mailbox
 
-A shared mailbox, for example `skerry@yourdomain.com`, with the display name `Risk Register`. On Graph, the display name is the sender name people see; Skerry cannot override it. A shared mailbox needs no license. Give the people who watch it Full Access: the Service Desk sends its "incident created" notice here (7.2), and Skerry keeps a copy of everything it sends in Sent Items.
+A shared mailbox, for example `risk-register@yourdomain.com`, with the display name `Risk Register`. On Graph, the display name is the sender name people see; Skerry cannot override it. A shared mailbox needs no license. Give the people who watch it Full Access: the Service Desk sends its "incident created" notice here (7.2), and Skerry keeps a copy of everything it sends in Sent Items.
 
 #### 2. Register the app
 
@@ -624,7 +625,7 @@ Connect-ExchangeOnline
 New-ServicePrincipal -AppId <Application ID> -ObjectId <Object ID from Enterprise applications> -DisplayName "Skerry Mail"
 
 New-ManagementScope -Name "Skerry Mail sender" `
-  -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'skerry@yourdomain.com'"
+  -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'risk-register@yourdomain.com'"
 
 New-ManagementRoleAssignment -Name "Skerry Mail send" -App <Application ID> `
   -Role "Application Mail.Send" -CustomResourceScope "Skerry Mail sender"
@@ -633,7 +634,7 @@ New-ManagementRoleAssignment -Name "Skerry Mail send" -App <Application ID> `
 #### 5. Prove the scope
 
 ```powershell
-Test-ServicePrincipalAuthorization -Identity <Application ID> -Resource skerry@yourdomain.com
+Test-ServicePrincipalAuthorization -Identity <Application ID> -Resource risk-register@yourdomain.com
 Test-ServicePrincipalAuthorization -Identity <Application ID> -Resource someone.else@yourdomain.com
 ```
 
@@ -643,7 +644,7 @@ The first shows `Application Mail.Send` with `InScope` True. The second must sho
 
 ```env
 MAIL_TRANSPORT=graph
-MAIL_FROM=skerry@yourdomain.com
+MAIL_FROM=risk-register@yourdomain.com
 GRAPH_TENANT_ID=<Directory (tenant) ID>
 GRAPH_CLIENT_ID=<Application (client) ID>
 GRAPH_CERT_PATH=/app/secrets/skerry-mail.pem
@@ -660,7 +661,7 @@ The web container needs outbound HTTPS to `login.microsoftonline.com` and `graph
 
 #### 7. Send one
 
-**Admin > Email Settings** should read "Messages go out through Microsoft Graph from skerry@yourdomain.com". With a Service Desk address saved, **Send test** sends a real message and shows Microsoft's answer if it fails. A sent message also lands in the shared mailbox's Sent Items, which is the quickest proof it went.
+**Admin > Email Settings** should read "Messages go out through Microsoft Graph from risk-register@yourdomain.com". With a Service Desk address saved, **Send test** sends a real message and shows Microsoft's answer if it fails. A sent message also lands in the shared mailbox's Sent Items, which is the quickest proof it went.
 
 #### When it fails
 

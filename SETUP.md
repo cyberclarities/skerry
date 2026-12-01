@@ -79,7 +79,7 @@ an app registration and a scope in Exchange, is in ADMIN_GUIDE.md 7.3.
 
 ```env
 MAIL_TRANSPORT=graph
-MAIL_FROM=skerry@yourdomain.com
+MAIL_FROM=risk-register@yourdomain.com
 GRAPH_TENANT_ID=...
 GRAPH_CLIENT_ID=...
 GRAPH_CERT_PATH=/app/secrets/skerry-mail.pem
@@ -89,7 +89,7 @@ Any other mail server:
 
 ```env
 MAIL_TRANSPORT=smtp
-MAIL_FROM=skerry@yourdomain.com
+MAIL_FROM=risk-register@yourdomain.com
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=...
