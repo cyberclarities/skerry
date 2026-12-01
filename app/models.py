@@ -394,7 +394,7 @@ class TicketSend(db.Model):
     risk_ref = db.Column(db.String(20))          # readable ID, kept after a delete
     sent_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     sent_by_id = db.Column(db.Integer, db.ForeignKey("users.id"))
-    trigger = db.Column(db.String(20), nullable=False)   # manual|auto
+    trigger = db.Column(db.String(20), nullable=False)   # manual|auto|bulk
     recipient = db.Column(db.String(255))
     ok = db.Column(db.Boolean, nullable=False, default=False)
     error = db.Column(db.Text)

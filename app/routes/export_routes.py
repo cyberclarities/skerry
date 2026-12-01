@@ -148,11 +148,27 @@ def export_excel():
         elif risk.rag_status == "GREEN":
             rag_cell.fill = green_fill
 
+    # Service Desk: when it was sent and the incident number, so the
+    # spreadsheet answers "has this gone to the desk" the same way the
+    # register does. Blank when nothing went through.
+    from app.routes.risk_routes import desk_states
+    desk = desk_states([r.id for r in risks])
+    for offset, label in ((2, "Service Desk Sent"), (3, "Service Desk Incident")):
+        ws.cell(row=2, column=residual_col + offset, value=label).fill = header_fill
+        ws.cell(row=2, column=residual_col + offset).font = white_font
+    for row_idx, risk in enumerate(risks, 3):
+        d = desk.get(risk.id)
+        if d and d["state"] == "sent":
+            ws.cell(row=row_idx, column=residual_col + 2, value=d["sent_at"].date())
+            ws.cell(row=row_idx, column=residual_col + 3, value=d["number"])
+        elif d:
+            ws.cell(row=row_idx, column=residual_col + 2, value="Failed")
+
     # Column widths
     col_widths = [10, 15, 20, 25, 40, 30, 18, 20, 18, 12, 12, 12,
                   30, 15, 15, 14, 12, 18, 12, 18, 20, 20, 18, 14,
                   16, 16, 25, 15, 12, 35, 20, 12, 12, 14, 14, 10,
-                  12, 10, 12, 20, 20, 14, 12]
+                  12, 10, 12, 20, 20, 14, 12, 16, 20]
     for i, w in enumerate(col_widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
 

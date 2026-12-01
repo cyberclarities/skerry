@@ -1,6 +1,6 @@
 # Skerry User Guide
 
-**Version:** 1.10.1  
+**Version:** 1.11  
 **Platform:** Skerry, at the address your administrator gives you  
 **Audience:** Everyone with an account: Viewer, Operator, and Admin
 
@@ -145,6 +145,7 @@ These filters sit alongside the search bar:
 - **Category:** one risk category (Infrastructure, Application, Data, and so on).
 - **Status:** tick one or more statuses (Open, In Progress, Closed, Accepted). None ticked shows all.
 - **Exceeds Appetite:** risks over the risk appetite threshold (Yes), or under it (No).
+- **Service Desk:** risks that have been sent (Sent), risks that have not (Not sent), or risks where every send failed (Failed only). Shown once your administrator turns on Service Desk tickets. To work through older risks that never went to the desk, pick **Not sent** (and later **Failed only**), tick the risks, and click **Send selected to Service Desk**. See below.
 - **Hide closed:** hides Closed risks whatever else is picked.
 
 Filters can be combined. They are kept in the page address, so a refresh, the Back button, or a bookmark brings back the same view.
@@ -152,6 +153,19 @@ Filters can be combined. They are kept in the page address, so a refresh, the Ba
 ### Risk List Columns
 
 Each row shows Risk ID, category, threat, asset, inherent and residual scores, RAG status, owner, due date, status, and the NIST CSF subcategory the risk maps to. Click a Risk ID to open the full record.
+
+When Service Desk tickets are on, a **Service Desk** column shows where each risk stands: the incident number in green once someone records it, **Sent** in green until then, **Failed** in red when no send went through, or **Not sent**. Hover for the date it went. Click it to jump to the Service Desk card on the risk. The column stays if tickets are later turned off, so the record of what went is not lost.
+
+### Sending Several Risks to the Service Desk
+
+Operators and admins can send a batch of risks from the register when Service Desk tickets are on. Tick the risks, then click **Send selected to Service Desk**. The confirmation says how many will go and to which address. Each one opens its own incident.
+
+- **No resends.** A ticked risk that has already been sent is left alone. If you really need a second incident for it, use **Send again** on its risk page.
+- **25 at a time.** Exchange Online lets one mailbox send 30 messages a minute, and the daily notices use the same mailbox. If you tick more, the oldest 25 go and the rest stay Not sent for your next click.
+- **Stops on a failure.** If a send fails, nothing after it is tried, and the message says why. Fix the mail problem and send again; the failed risk shows under **Failed only**.
+- **Your risks only.** As with the Send button, operators can send risks they created or own. Others are skipped and counted.
+
+Add each incident number on its risk page when it arrives, and the number shows in the register.
 
 ### Setting the CSF Mapping
 
@@ -224,7 +238,7 @@ A field-level change history: every edit, what field changed, what the old value
 
 Shown when your administrator has turned on Service Desk tickets. While they are off, admins see a one-line note in its place pointing to Email Settings. The card lists each time the risk was sent to SolarWinds Service Desk, by whom, and whether it went, along with the incident number once someone records it.
 
-If you can edit the risk, the card has a **Send to Service Desk** button. It sends the saved record, so save any edits first. The service desk opens a new incident for every email, so a risk that has already gone shows **Send again** and asks before it sends. When the incident number arrives, type it in the box under the send and click **Save**.
+If you can edit the risk, the card has a **Send to Service Desk** button. It sends the saved record, so save any edits first. The service desk opens a new incident for every email, so a risk that has already gone shows **Send again** and asks before it sends. When the incident number arrives, type it in the box under the send and click **Save**. The number then shows in the register's Service Desk column.
 
 Which fields go in the ticket is set by your administrator. Threat text, hosts, and CVEs are left out unless they choose otherwise, because more people can read the service desk than the risk register. Closing the incident does not close the risk; that still happens in Skerry.
 

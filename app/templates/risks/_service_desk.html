@@ -15,7 +15,7 @@
           {% if s.ok %}<i class="bi bi-check-circle text-success"></i>{% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %}
           <span class="fw-semibold">{{ s.sent_at.strftime('%Y-%m-%d %H:%M') }}</span>
           <span class="text-muted">
-            {{ "auto-sent on save" if s.trigger == "auto" else "sent" }}
+            {{ "auto-sent on save" if s.trigger == "auto" else ("sent from the register" if s.trigger == "bulk" else "sent") }}
             {% if s.sent_by %} by {{ s.sent_by.name }}{% endif %}
           </span>
         </div>

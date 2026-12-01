@@ -446,3 +446,227 @@ def test_smtp_from_carries_the_display_name(app, monkeypatch):
     with app.app_context():
         assert deliver(["a@example.org"], "s", "b") is None
     assert "From: Risk Register <skerry@example.org>" in sent["msg"]
+
+
+# ── The register ─────────────────────────────────────────────────────────
+def _register_three(app, outbox, monkeypatch):
+    """One risk sent with an incident number, one whose send failed, one
+    never sent. Returns (client, sent pk, failed pk, unsent pk)."""
+    import app.ticketing as ticketing
+    c = _admin(app)
+    _configure(c)
+    sent = _red_risk(app, asset_system="asset-sent")
+    failed = _red_risk(app, asset_system="asset-failed")
+    unsent = _red_risk(app, asset_system="asset-unsent")
+    c.post(f"/risks/{sent}/ticket/send")
+    from app.models import TicketSend
+    with app.app_context():
+        send_pk = TicketSend.query.filter_by(risk_id=sent).one().id
+    c.post(f"/risks/{sent}/ticket/{send_pk}/number", data={"ticket_number": "INC-4242"})
+    monkeypatch.setattr(ticketing, "deliver", lambda *a: "connection refused")
+    c.post(f"/risks/{failed}/ticket/send")
+    return c, sent, failed, unsent
+
+
+def _assets(resp):
+    import re
+    return sorted(set(re.findall(r"asset-[a-z]+", resp.get_data(as_text=True))))
+
+
+def test_register_shows_what_went_to_the_service_desk(app, outbox, monkeypatch):
+    c, *_ = _register_three(app, outbox, monkeypatch)
+    body = c.get("/risks/").get_data(as_text=True)
+    assert ">Service Desk</th>" in body
+    assert "INC-4242" in body
+    assert ">Failed</span>" in body
+    assert ">Not sent</span>" in body
+
+
+def test_register_shows_sent_until_the_number_is_recorded(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    c.post(f"/risks/{pk}/ticket/send")
+    assert 'bg-success">Sent</span>' in c.get("/risks/").get_data(as_text=True)
+
+
+def test_register_filters_on_the_service_desk(app, outbox, monkeypatch):
+    c, *_ = _register_three(app, outbox, monkeypatch)
+    assert _assets(c.get("/risks/?desk=sent")) == ["asset-sent"]
+    assert _assets(c.get("/risks/?desk=failed")) == ["asset-failed"]
+    # A failed send reached nobody, so it still needs sending.
+    assert _assets(c.get("/risks/?desk=not_sent")) == ["asset-unsent"]
+    assert len(_assets(c.get("/risks/?desk=bogus"))) == 3
+    partial = c.get("/risks/?desk=sent", headers={"HX-Request": "true"})
+    assert _assets(partial) == ["asset-sent"]
+
+
+def test_a_later_failure_does_not_hide_an_earlier_send(app, outbox, monkeypatch):
+    import app.ticketing as ticketing
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app, asset_system="asset-sent")
+    c.post(f"/risks/{pk}/ticket/send")
+    monkeypatch.setattr(ticketing, "deliver", lambda *a: "connection refused")
+    c.post(f"/risks/{pk}/ticket/send", data={"confirm_resend": "1"})
+    assert _assets(c.get("/risks/?desk=sent")) == ["asset-sent"]
+
+
+def test_register_has_no_service_desk_column_while_unused(app):
+    body = _admin(app).get("/risks/").get_data(as_text=True)
+    assert ">Service Desk</th>" not in body
+    assert 'name="desk"' not in body
+
+
+def test_the_column_stays_after_ticketing_is_switched_off(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    c.post(f"/risks/{pk}/ticket/send")
+    _configure(c, enabled=False)
+    assert ">Service Desk</th>" in c.get("/risks/").get_data(as_text=True)
+
+
+def test_excel_export_carries_the_send_and_incident(app, outbox, monkeypatch):
+    import io
+    from openpyxl import load_workbook
+    c, *_ = _register_three(app, outbox, monkeypatch)
+    ws = load_workbook(io.BytesIO(c.get("/export/excel").data))["Risk Register"]
+    headers = [cell.value for cell in ws[2]]
+    sent_col = headers.index("Service Desk Sent")
+    inc_col = headers.index("Service Desk Incident")
+    rows = {row[2].value: row for row in ws.iter_rows(min_row=3)}
+    assert rows["asset-sent"][inc_col].value == "INC-4242"
+    assert rows["asset-sent"][sent_col].value is not None
+    assert rows["asset-failed"][sent_col].value == "Failed"
+    assert rows["asset-unsent"][sent_col].value is None
+
+
+# ── Send selected, from the register ─────────────────────────────────────
+def _bulk(client, *pks, **extra):
+    data = {"risk_ids": [str(p) for p in pks], "back": "/risks/?desk=not_sent"}
+    data.update(extra)
+    return client.post("/risks/ticket/bulk", data=data)
+
+
+def test_bulk_sends_each_unsent_risk_once(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    a, b = _red_risk(app), _red_risk(app)
+    resp = _bulk(c, a, b)
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/risks/?desk=not_sent")
+    assert len(outbox) == 2
+    assert _sends(app, a) == [(True, "bulk", DESK, None)]
+    assert _sends(app, b) == [(True, "bulk", DESK, None)]
+    page = c.get(f"/risks/{a}").get_data(as_text=True)
+    assert "sent from the register" in page
+
+
+def test_bulk_never_resends(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    old, new = _red_risk(app), _red_risk(app)
+    c.post(f"/risks/{old}/ticket/send")
+    outbox.clear()
+    resp = _bulk(c, old, new, confirm_resend="1")
+    assert len(outbox) == 1
+    assert "New risk" in outbox[0][1]
+    assert len(_sends(app, old)) == 1
+    flashed = c.get("/risks/").get_data(as_text=True)
+    assert "1 already sent, left alone" in flashed
+
+
+def test_bulk_retries_a_risk_whose_only_send_failed(app, outbox, monkeypatch):
+    import app.ticketing as ticketing
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    real = ticketing.deliver
+    monkeypatch.setattr(ticketing, "deliver", lambda *a: "connection refused")
+    c.post(f"/risks/{pk}/ticket/send")
+    monkeypatch.setattr(ticketing, "deliver", real)
+    _bulk(c, pk)
+    assert [ok for ok, *_ in _sends(app, pk)] == [False, True]
+
+
+def test_bulk_stops_at_the_first_failure(app, monkeypatch):
+    import app.ticketing as ticketing
+    monkeypatch.setattr(ticketing, "deliver", lambda *a: "connection refused")
+    c = _admin(app)
+    _configure(c)
+    pks = [_red_risk(app) for _ in range(3)]
+    _bulk(c, *pks)
+    assert len(_sends(app, pks[0])) == 1
+    assert _sends(app, pks[1]) == [] and _sends(app, pks[2]) == []
+    body = c.get("/risks/").get_data(as_text=True)
+    assert "SKR-001 failed: connection refused. Stopped there." in body
+    assert "2 not sent yet" in body
+
+
+def test_bulk_sends_at_most_the_batch_limit(app, outbox):
+    from app.routes.risk_routes import BULK_SEND_MAX
+    c = _admin(app)
+    _configure(c)
+    pks = [_red_risk(app) for _ in range(BULK_SEND_MAX + 2)]
+    _bulk(c, *pks)
+    assert len(outbox) == BULK_SEND_MAX
+    # Oldest Risk ID first; the newest two wait for the next click.
+    assert _sends(app, pks[-1]) == [] and _sends(app, pks[-2]) == []
+    assert "2 not sent yet" in c.get("/risks/").get_data(as_text=True)
+    _bulk(c, *pks)
+    assert len(outbox) == BULK_SEND_MAX + 2
+
+
+def test_bulk_skips_risks_the_operator_cannot_edit(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    theirs = _red_risk(app, risk_owner="Someone Else")
+    mine = _red_risk(app, risk_owner="Op Erator")
+    _make_operator(app)
+    op = app.test_client()
+    _login(op, "op", OPERATOR_PW)
+    _bulk(op, theirs, mine)
+    assert _sends(app, theirs) == []
+    assert len(_sends(app, mine)) == 1
+    assert "1 skipped: you can only send risks you created or own" in \
+        op.get("/risks/").get_data(as_text=True)
+
+
+def test_bulk_is_closed_to_viewers_and_while_ticketing_is_off(app, outbox):
+    c = _admin(app)
+    pk = _red_risk(app)
+    assert _bulk(c, pk).status_code == 404          # ticketing off
+    assert outbox == []
+    _configure(c)
+    from app.models import User, db
+    with app.app_context():
+        u = User(username="viewer", email="v@example.org", name="Vee", role="viewer",
+                 is_active=True)
+        u.set_password(OPERATOR_PW)
+        db.session.add(u)
+        db.session.commit()
+    v = app.test_client()
+    _login(v, "viewer", OPERATOR_PW)
+    assert _bulk(v, pk).status_code in (302, 403)
+    assert outbox == []
+
+
+def test_bulk_back_link_cannot_leave_the_site(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    resp = _bulk(c, pk, back="https://evil.example.com/")
+    assert "evil.example.com" not in resp.headers["Location"]
+
+
+def test_register_offers_send_selected_and_marks_sent_rows(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    sent, unsent = _red_risk(app), _red_risk(app)
+    c.post(f"/risks/{sent}/ticket/send")
+    body = c.get("/risks/").get_data(as_text=True)
+    assert 'id="desk-bulk"' in body
+    assert f'value="{sent}"\n                   data-desk="sent"' in body
+    assert f'value="{unsent}"\n                   data-desk="none"' in body
+    _configure(c, enabled=False)
+    assert 'id="desk-bulk"' not in c.get("/risks/").get_data(as_text=True)

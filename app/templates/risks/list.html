@@ -23,12 +23,12 @@
           hx-indicator="#spinner"
           class="row g-2 align-items-end">
 
-      <div class="col-md-2">
+      <div class="col-md">
         <label class="form-label small mb-1">Search</label>
         <input type="text" name="q" class="form-control form-control-sm"
                placeholder="Risk ID, threat, asset, owner…" value="{{ q }}">
       </div>
-      <div class="col-md-2">
+      <div class="col-md">
         <label class="form-label small mb-1">RAG Status</label>
         <select name="rag" class="form-select form-select-sm">
           <option value="">All</option>
@@ -37,7 +37,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2">
+      <div class="col-md">
         <label class="form-label small mb-1">Category</label>
         <select name="category" class="form-select form-select-sm">
           <option value="">All</option>
@@ -46,7 +46,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2">
+      <div class="col-md">
         <label class="form-label small mb-1">Status</label>
         <div class="dropdown">
           <button type="button" id="status-toggle"
@@ -67,7 +67,7 @@
           </div>
         </div>
       </div>
-      <div class="col-md-2">
+      <div class="col-md">
         <label class="form-label small mb-1">Exceeds Appetite</label>
         <select name="appetite" class="form-select form-select-sm">
           <option value="">All</option>
@@ -75,7 +75,18 @@
           <option value="no" {{ "selected" if appetite_filter == "no" }}>No</option>
         </select>
       </div>
-      <div class="col-md-2 d-flex align-items-end">
+      {% if show_desk %}
+      <div class="col-md">
+        <label class="form-label small mb-1">Service Desk</label>
+        <select name="desk" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="sent" {{ "selected" if desk_filter == "sent" }}>Sent</option>
+          <option value="not_sent" {{ "selected" if desk_filter == "not_sent" }}>Not sent</option>
+          <option value="failed" {{ "selected" if desk_filter == "failed" }}>Failed only</option>
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-md d-flex align-items-end">
         <div class="form-check form-switch small mb-1">
           <input class="form-check-input" type="checkbox" role="switch" name="hide_closed"
                  value="1" id="hide-closed" {{ "checked" if hide_closed }}>
@@ -93,6 +104,24 @@
   <button type="button" class="btn btn-sm btn-outline-primary" id="csf-bulk" disabled>
     <i class="bi bi-diagram-3"></i> Set CSF for selected
   </button>
+  {% if desk_ticket.enabled %}
+  {% if desk_ticket.reason %}
+  <button type="button" class="btn btn-sm btn-outline-primary" disabled title="{{ desk_ticket.reason }}">
+    <i class="bi bi-send"></i> Send selected to Service Desk
+  </button>
+  {% else %}
+  <button type="button" class="btn btn-sm btn-outline-primary" id="desk-bulk" disabled
+          title="Sends the ticked risks that have not gone yet. Already-sent risks are skipped.">
+    <i class="bi bi-send"></i> Send selected to Service Desk
+  </button>
+  <form method="POST" action="{{ url_for('risks.send_tickets_bulk') }}" id="desk-bulk-form" class="d-none"
+        data-address="{{ desk_ticket.address }}" data-max="{{ bulk_send_max }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="back" id="desk-back">
+    <div id="desk-ids"></div>
+  </form>
+  {% endif %}
+  {% endif %}
   <span class="small text-muted" id="risk-selected-count">0 selected</span>
   <span class="small text-muted ms-auto">Click a CSF code to change one risk.</span>
 </div>
@@ -181,10 +210,16 @@
     function checked() {
       return Array.prototype.slice.call(document.querySelectorAll('.risk-check:checked'));
     }
+    var deskBtn = document.getElementById('desk-bulk');
+    function unsent() {
+      return checked().filter(function (cb) { return cb.dataset.desk !== 'sent'; });
+    }
     function refresh() {
       var n = checked().length;
       count.textContent = n + ' selected';
       bulk.disabled = n === 0;
+      // Nothing to send when every ticked risk has already gone.
+      if (deskBtn) { deskBtn.disabled = unsent().length === 0; }
     }
     function open(action, heading, current) {
       form.action = action;
@@ -211,6 +246,38 @@
       open('{{ url_for("risks.set_csf_bulk") }}',
            'Set CSF for ' + picked.length + ' risk' + (picked.length === 1 ? '' : 's'), '');
     });
+    // Service Desk: one email, and one new incident, per unsent risk. The
+    // confirm text comes through data-confirm and the page-wide handler in
+    // base.html; requestSubmit fires that handler, form.submit() would not.
+    if (deskBtn) {
+      deskBtn.addEventListener('click', function () {
+        var form = document.getElementById('desk-bulk-form');
+        var picked = unsent();
+        var skipped = checked().length - picked.length;
+        var max = parseInt(form.dataset.max, 10);
+        var deskIds = document.getElementById('desk-ids');
+        deskIds.innerHTML = '';
+        picked.forEach(function (cb) {
+          var input = document.createElement('input');
+          input.type = 'hidden'; input.name = 'risk_ids'; input.value = cb.value;
+          deskIds.appendChild(input);
+        });
+        var going = Math.min(picked.length, max);
+        var msg = 'Send ' + going + ' risk' + (going === 1 ? '' : 's') + ' to the Service Desk at ' +
+                  form.dataset.address + '? Each one opens a new incident.';
+        if (picked.length > max) {
+          msg += ' Only ' + max + ' go at a time; the other ' + (picked.length - max) +
+                 ' stay Not sent for the next batch.';
+        }
+        if (skipped) {
+          msg += ' ' + skipped + ' already sent will be left alone.';
+        }
+        form.setAttribute('data-confirm', msg);
+        document.getElementById('desk-back').value = window.location.pathname + window.location.search;
+        form.requestSubmit();
+      });
+    }
+
     document.addEventListener('change', function (e) {
       if (e.target.id === 'risk-check-all') {
         document.querySelectorAll('.risk-check').forEach(function (cb) { cb.checked = e.target.checked; });

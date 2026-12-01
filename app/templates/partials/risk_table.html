@@ -20,6 +20,9 @@
           <th style="width:90px;">Due Date</th>
           <th style="width:90px;">Status</th>
           <th style="width:90px;" title="NIST CSF 2.0 subcategory">CSF</th>
+          {% if show_desk %}
+          <th style="width:100px;" title="Sent to the Service Desk, and the incident number once it is recorded">Service Desk</th>
+          {% endif %}
           <th style="width:80px;">Actions</th>
         </tr>
       </thead>
@@ -31,6 +34,7 @@
           <td>
             {% if editable %}
             <input type="checkbox" class="form-check-input risk-check" value="{{ r.id }}"
+                   data-desk="{{ desk[r.id].state if r.id in desk else 'none' }}"
                    aria-label="Select {{ r.risk_id }}">
             {% endif %}
           </td>
@@ -82,6 +86,26 @@
             <span title="{{ ref.description if ref else '' }}">{{ code or "Not set" }}</span>
             {% endif %}
           </td>
+          {% if show_desk %}
+          {# Sent shows the incident number once someone records it on the
+             risk page; until then it says Sent. Failed means every send
+             failed and nothing reached the Service Desk. #}
+          {% set d = desk.get(r.id) %}
+          <td class="text-nowrap">
+            <a href="{{ url_for('risks.detail', risk_pk=r.id) }}#service-desk" class="text-decoration-none"
+               {% if d and d.state == "sent" %}title="Sent {{ d.sent_at.strftime('%Y-%m-%d') }}{% if d.sends > 1 %}, {{ d.sends }} sends{% endif %}"
+               {% elif d %}title="{{ d.sends }} send{{ 's' if d.sends != 1 }}, none went through"
+               {% else %}title="Not sent to the Service Desk"{% endif %}>
+              {% if d and d.state == "sent" %}
+                <span class="badge bg-success">{{ d.number or "Sent" }}</span>
+              {% elif d %}
+                <span class="badge bg-danger">Failed</span>
+              {% else %}
+                <span class="text-muted">Not sent</span>
+              {% endif %}
+            </a>
+          </td>
+          {% endif %}
           <td>
             <a href="{{ url_for('risks.detail', risk_pk=r.id) }}"
                class="btn btn-xs btn-outline-secondary btn-sm py-0 px-1" title="View">
@@ -107,7 +131,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="{{ 13 if current_user.is_operator else 12 }}" class="text-center text-muted py-4">
+          <td colspan="{{ (13 if current_user.is_operator else 12) + (1 if show_desk else 0) }}" class="text-center text-muted py-4">
             No risks match your filters.
             {% if current_user.is_operator %}
             <a href="{{ url_for('risks.new_risk') }}">Add the first one.</a>

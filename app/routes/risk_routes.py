@@ -225,6 +225,37 @@ def _form_context():
     )
 
 
+DESK_FILTERS = ("sent", "not_sent", "failed")
+
+
+def desk_states(risk_ids=None):
+    """Where each risk stands with the Service Desk, from its sends.
+
+    Returns {risk pk: {"state", "sent_at", "number", "sends"}}. state is
+    "sent" when any send went through, "failed" when every send failed. A
+    risk with no sends is not in the map. sent_at and number come from the
+    newest send that went through, since that is the incident a person will
+    look for. One query for the whole register, not one per row.
+    """
+    query = TicketSend.query
+    if risk_ids is not None:
+        if not risk_ids:
+            return {}
+        query = query.filter(TicketSend.risk_id.in_(risk_ids))
+    states = {}
+    for s in query.order_by(TicketSend.sent_at.desc(), TicketSend.id.desc()):
+        st = states.setdefault(s.risk_id, {"state": "failed", "sent_at": None,
+                                           "number": None, "sends": 0})
+        st["sends"] += 1
+        if s.ok and st["state"] != "sent":
+            st.update(state="sent", sent_at=s.sent_at, number=s.ticket_number)
+        elif s.ok and not st["number"] and s.ticket_number:
+            # The newest send's number was never typed in; an older send's
+            # number still tells a person which incident to open.
+            st["number"] = s.ticket_number
+    return states
+
+
 @risks_bp.route("/")
 @login_required
 def list_risks():
@@ -237,6 +268,9 @@ def list_risks():
     hide_closed = request.args.get("hide_closed", "") in ("1", "on", "true", "yes")
     owner_filter = request.args.get("owner", "").strip()
     appetite_filter = request.args.get("appetite", "")
+    desk_filter = request.args.get("desk", "")
+    if desk_filter not in DESK_FILTERS:
+        desk_filter = ""
 
     query = Risk.query
 
@@ -269,9 +303,20 @@ def list_risks():
     elif appetite_filter == "no":
         risks = [r for r in risks if not r.exceeds_risk_appetite]
 
+    # Service Desk: the column shows while ticketing is on, and stays after
+    # it is switched off if anything was ever sent, so the history does not
+    # vanish from the register.
+    from app import ticketing
+    desk = desk_states([r.id for r in risks])
+    show_desk = ticketing.status()["enabled"] or TicketSend.query.first() is not None
+    if desk_filter == "not_sent":
+        risks = [r for r in risks if r.id not in desk]
+    elif desk_filter:
+        risks = [r for r in risks if desk.get(r.id, {}).get("state") == desk_filter]
+
     # The CSF column labels every code, and the picker lists all of them.
     csf = _csf_lookup()
-    table_ctx = dict(risks=risks, can_edit=_can_edit, csf=csf)
+    table_ctx = dict(risks=risks, can_edit=_can_edit, csf=csf, desk=desk, show_desk=show_desk)
 
     # For HTMX partial requests
     if request.headers.get("HX-Request"):
@@ -290,6 +335,9 @@ def list_risks():
         hide_closed=hide_closed,
         owner_filter=owner_filter,
         appetite_filter=appetite_filter,
+        desk_filter=desk_filter,
+        desk_ticket=ticketing.status(),
+        bulk_send_max=BULK_SEND_MAX,
     )
 
 
@@ -417,6 +465,82 @@ def send_ticket(risk_pk):
     else:
         flash(f"The send failed: {send.error}", "danger")
     return back
+
+
+# Exchange Online holds one mailbox to 30 messages a minute and throttles
+# past it (Microsoft Learn, "Outbound spam sending limits"). 25 keeps one
+# batch under that with room for the daily notices from the same mailbox.
+BULK_SEND_MAX = 25
+
+
+@risks_bp.route("/ticket/bulk", methods=["POST"])
+@operator_required
+def send_tickets_bulk():
+    """Send the risks checked in the register to the Service Desk.
+
+    Built for working through older risks that never went. It never resends:
+    a risk with a send that went through is skipped, since SWSD would open a
+    second incident and a resend from a list cannot be confirmed one by one.
+    Each risk gets the same edit-rights check as its Send button. At most
+    BULK_SEND_MAX go per click, oldest Risk ID first.
+
+    Each send is committed as it goes, so if the request dies partway the
+    record still matches what reached the desk. The batch stops at the first
+    failure: when mail is down, every send after it would fail the same way
+    and fill the risk pages with failed rows.
+    """
+    from app import ticketing
+    back = _safe_next(request.form.get("back"), url_for("risks.list_risks"))
+    st = ticketing.status()
+    if not st["enabled"]:
+        abort(404)
+    if st["reason"]:
+        flash(st["reason"], "danger")
+        return redirect(back)
+    ids = request.form.getlist("risk_ids", type=int)
+    if not ids:
+        flash("No risks selected.", "warning")
+        return redirect(back)
+
+    already = {pk for pk, d in desk_states(ids).items() if d["state"] == "sent"}
+    sent, failed, not_mine, held = [], None, 0, 0
+    for risk in Risk.query.filter(Risk.id.in_(ids)).order_by(Risk.id):
+        if risk.id in already:
+            continue
+        if not _can_edit(risk):
+            not_mine += 1
+            continue
+        if failed or len(sent) >= BULK_SEND_MAX:
+            held += 1
+            continue
+        send = ticketing.send_risk(risk, current_user, trigger="bulk")
+        db.session.commit()
+        if send.ok:
+            sent.append(risk.risk_id)
+        else:
+            failed = (risk.risk_id, send.error)
+
+    parts = []
+    if sent:
+        parts.append(f"Sent {len(sent)} risk{'s' if len(sent) != 1 else ''} to the Service Desk "
+                     f"at {st['address']}: {', '.join(sent)}. Add each incident number on "
+                     "its risk page once it arrives.")
+    if failed:
+        parts.append(f"{failed[0]} failed: {failed[1]}. Stopped there.")
+    if already:
+        n = len(already)
+        parts.append(f"{n} already sent, left alone. Resend from the risk page if you need "
+                     "a second incident.")
+    if not_mine:
+        parts.append(f"{not_mine} skipped: you can only send risks you created or own.")
+    if held:
+        parts.append(f"{held} not sent yet" + (f" (the limit is {BULK_SEND_MAX} at a time)"
+                                              if not failed else "") +
+                     ". They still show as Not sent; send them next.")
+    if not parts:
+        parts.append("Nothing to send.")
+    flash(" ".join(parts), "danger" if failed else ("success" if sent else "warning"))
+    return redirect(back)
 
 
 @risks_bp.route("/<int:risk_pk>/ticket/<int:send_pk>/number", methods=["POST"])

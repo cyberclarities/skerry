@@ -3,6 +3,35 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## 1.11 (2026-12-01)
+
+### Register
+- **Service Desk column.** Each risk shows whether it went to the Service
+  Desk: the incident number once recorded, Sent until then, Failed when no
+  send went through, or Not sent. Hover for the date; click to open the
+  risk's Service Desk card. Shown while ticketing is on, and kept after it
+  is switched off if anything was ever sent.
+- **Service Desk filter.** Sent, Not sent, or Failed only. Not sent and
+  Failed are the list of older risks that still need to go to the desk.
+  A risk with one good send counts as Sent, even if a later resend failed.
+- **Send selected to Service Desk.** Tick risks in the register and send
+  the ones that have not gone, with one confirmation that gives the count.
+  Built for clearing older risks that never went to the desk:
+  - It never resends. A risk with a send that went through is skipped;
+    a deliberate second incident still goes from the risk page.
+  - At most 25 per click, oldest Risk ID first. Exchange Online holds a
+    mailbox to 30 messages a minute, and the daily notices share it.
+  - It stops at the first failure, so a mail outage leaves one failed row,
+    not 25.
+  - Operators can send only risks they created or own, the same as the
+    Send button. Each send is recorded and audited the same way, marked
+    "sent from the register" on the risk's Service Desk card.
+- **Excel export** adds Service Desk Sent (date, or Failed) and Service Desk
+  Incident after the RAG column.
+
+### Upgrading
+- Rebuild: `docker compose up -d --build`. No settings or database change.
+
 ## 1.10.1 (2026-12-01)
 
 ### Email
