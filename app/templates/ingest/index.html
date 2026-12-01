@@ -66,7 +66,16 @@
           {% endif %}
           <th>Host</th>
           <th>Type</th>
-          <th class="text-center">Findings</th>
+          <th class="text-center" {% if sort %}aria-sort="{{ 'descending' if sort == 'findings' else 'ascending' }}"{% endif %}>
+            <a href="{{ findings_sort_url }}" class="text-decoration-none {{ 'fw-bold' if sort }}"
+               title="{{ 'Smallest first' if sort == 'findings' else 'Largest first' }}">Findings
+              {%- if sort == 'findings' %} <i class="bi bi-sort-numeric-down-alt"></i>
+              {%- elif sort == 'findings_asc' %} <i class="bi bi-sort-numeric-down"></i>{% endif %}</a>
+            {% if sort %}
+            <a href="{{ default_sort_url }}" class="small text-muted text-decoration-none ms-1"
+               title="Back to worst-first">&times;</a>
+            {% endif %}
+          </th>
           <th class="text-center">Critical</th>
           <th class="text-center">High</th>
           <th class="text-center">KEV</th>

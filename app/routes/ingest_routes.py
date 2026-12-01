@@ -210,6 +210,15 @@ def index():
         })
     grouped.sort(key=lambda r: (r["kev"], r["worst_rank"], r["max_cvss"], r["count"]),
                  reverse=True)
+    # Findings column: largest or smallest count first. Python's sort is
+    # stable, so hosts with the same count keep the worst-first order above.
+    # Any other sort value, including the CVE view's carried along in the
+    # address, leaves the default.
+    sort = request.args.get("sort", "")
+    if sort not in HOST_SORTS:
+        sort = ""
+    if sort:
+        grouped.sort(key=lambda r: r["count"], reverse=sort == "findings")
 
     page = max(request.args.get("page", 1, type=int), 1)
     pages = max(ceil(len(grouped) / ROWS_PER_PAGE), 1)
@@ -235,9 +244,19 @@ def index():
     def page_url(p):
         return url_for("ingest.index", **{**args, "page": p})
 
+    # One click on Findings sorts largest first; a second click flips it.
+    # A sort starts back on page 1, since page 4 of a new order means nothing.
+    next_sort = "findings_asc" if sort == "findings" else "findings"
+    findings_sort_url = url_for("ingest.index", **{**args, "sort": next_sort, "page": 1})
+    default_sort_url = url_for("ingest.index", **{k: v for k, v in args.items()
+                                                  if k not in ("sort", "page")})
+
     return render_template(
         "ingest/index.html",
         rows=rows,
+        sort=sort,
+        findings_sort_url=findings_sort_url,
+        default_sort_url=default_sort_url,
         total_hosts=len(grouped),
         page=page,
         pages=pages,
@@ -384,6 +403,7 @@ CVE_SORTS = {
                           -(r["age"] if r["age"] is not None else -1)),
 }
 ASCENDING_SORTS = {"product"}
+HOST_SORTS = {"findings", "findings_asc"}   # host view; blank is worst-first
 MAX_CVE_DELETE = 500  # per action; past that, narrow the filter first
 
 

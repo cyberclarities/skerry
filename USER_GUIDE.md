@@ -1,6 +1,6 @@
 # Skerry User Guide
 
-**Version:** 1.11  
+**Version:** 1.11.1  
 **Platform:** Skerry, at the address your administrator gives you  
 **Audience:** Everyone with an account: Viewer, Operator, and Admin
 
@@ -544,7 +544,7 @@ If your organization connects Skerry to CrowdStrike Falcon Spotlight, a sync (us
 
 Click **Spotlight Ingest** in the sidebar. Three views:
 
-- **Hosts** (the default): one row per host, worst first: known-exploited (KEV) count, then severity, then CVSS score. **Review** on a host shows its open findings.
+- **Hosts** (the default): one row per host, worst first: known-exploited (KEV) count, then severity, then CVSS score. Click the **Findings** header to sort by finding count, largest first; click again for smallest first. Hosts with the same count stay worst-first. The **×** beside the header goes back to the default order, and the sort holds while you change filters. **Review** on a host shows its open findings.
 - **CVE view**: one row per CVE, oldest exposure on our hosts first. By default it shows CVEs open **60 days or more** and says how many younger ones it is holding back; change that with **Open on our hosts**. Click the **Product** header to group CVEs by the software they affect.
 - **Findings**: a flat list of every host and CVE pair.
 

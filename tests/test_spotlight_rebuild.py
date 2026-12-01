@@ -721,3 +721,62 @@ def test_host_page_delete_returns_to_the_host_list(app, monkeypatch):
     resp = c.post("/ingest/hosts/delete",
                   data={"aids": [OLD_AID], "back": f"/ingest/host/{OLD_AID}?"})
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/ingest/")
+
+
+# ── Sorting the host view on Findings ───────────────────────────────────────
+def _three_hosts_by_count():
+    """SKY-ONE has 1 finding, but it is a Critical KEV, so worst-first puts
+    it on top; SKY-THREE has 3 High, SKY-TWO has 2 High, neither KEV."""
+    def host(n, aid, name, cve, severity="HIGH"):
+        r = rec(n, aid=aid, cve=cve, severity=severity)
+        r["host_info"] = dict(r["host_info"], hostname=name)
+        r["cve"]["cisa_info"] = {"is_cisa_kev": severity == "CRITICAL"}
+        return r
+    return [host(1, "aid-one", "SKY-ONE", "CVE-2099-0001", "CRITICAL"),
+            host(2, "aid-three", "SKY-THREE", "CVE-2099-0001"),
+            host(3, "aid-three", "SKY-THREE", "CVE-2099-0002"),
+            host(4, "aid-three", "SKY-THREE", "CVE-2099-0003"),
+            host(5, "aid-two", "SKY-TWO", "CVE-2099-0001"),
+            host(6, "aid-two", "SKY-TWO", "CVE-2099-0002")]
+
+
+def _host_order(body):
+    """Host names in the order their rows appear."""
+    import re
+    return list(dict.fromkeys(re.findall(r">\s*SKY-(ONE|TWO|THREE)</a>", body)))
+
+
+def test_host_view_sorts_on_findings_both_ways(app, monkeypatch):
+    sync(app, monkeypatch, _three_hosts_by_count())
+    c = app.test_client()
+    _login(c)
+    assert _host_order(c.get("/ingest/").get_data(as_text=True)) == ["ONE", "THREE", "TWO"]
+
+    desc = c.get("/ingest/?sort=findings").get_data(as_text=True)
+    assert _host_order(desc) == ["THREE", "TWO", "ONE"]
+    assert 'aria-sort="descending"' in desc
+    assert "sort=findings_asc" in desc, "the header's next click flips it"
+
+    asc = c.get("/ingest/?sort=findings_asc").get_data(as_text=True)
+    assert _host_order(asc) == ["ONE", "TWO", "THREE"]
+    assert 'aria-sort="ascending"' in asc
+
+
+def test_findings_sort_survives_a_filter_and_ignores_strangers(app, monkeypatch):
+    sync(app, monkeypatch, _three_hosts_by_count())
+    c = app.test_client()
+    _login(c)
+    body = c.get("/ingest/?sort=findings&severity=High").get_data(as_text=True)
+    assert '<input type="hidden" name="sort" value="findings">' in body
+    assert _host_order(body) == ["THREE", "TWO"]
+    # The CVE view's sort, carried in the address, leaves worst-first alone.
+    assert _host_order(c.get("/ingest/?sort=age").get_data(as_text=True)) == ["ONE", "THREE", "TWO"]
+    assert 'aria-sort' not in c.get("/ingest/?sort=age").get_data(as_text=True)
+
+
+def test_findings_sort_link_starts_on_page_one(app, monkeypatch):
+    sync(app, monkeypatch, _three_hosts_by_count())
+    c = app.test_client()
+    _login(c)
+    body = c.get("/ingest/?page=1&severity=High").get_data(as_text=True)
+    assert "sort=findings" in body and "page=1" in body

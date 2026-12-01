@@ -3,6 +3,17 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## 1.11.1 (2026-12-01)
+
+### Spotlight Ingest
+- **Sort hosts by finding count.** On the Hosts view, click the Findings
+  header for largest first, again for smallest first. Hosts with the same
+  count keep the worst-first order. The sort holds through filter changes,
+  starts back on page 1, and the × beside the header returns to the default.
+
+### Upgrading
+- Rebuild: `docker compose up -d --build`. No settings or database change.
+
 ## 1.11 (2026-12-01)
 
 ### Register
