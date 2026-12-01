@@ -592,7 +592,7 @@ A shared mailbox, for example `risk-register@yourdomain.com`, with the display n
 
 Entra admin center > **App registrations** > **New registration**.
 
-- Name: `Skerry Mail`. Single tenant. No redirect URI.
+- Name: `Risk Register Mail`. Single tenant. No redirect URI.
 - This is a second registration, separate from the SSO one in section 8. SSO signs people in; this one acts alone with nobody signed in. Different privilege, different credential.
 - Note the **Application (client) ID** and the **Directory (tenant) ID** from the Overview page.
 - Under **API permissions**, remove the default `User.Read`. Add nothing.
@@ -603,7 +603,7 @@ Entra admin center > **App registrations** > **New registration**.
 
 ```bash
 cd /opt/skerry
-openssl req -x509 -newkey rsa:2048 -nodes -days 730 -subj "/CN=Skerry Mail" \
+openssl req -x509 -newkey rsa:2048 -nodes -days 730 -subj "/CN=Risk Register Mail" \
   -keyout secrets/skerry-mail.key -out secrets/skerry-mail.crt
 cat secrets/skerry-mail.key secrets/skerry-mail.crt > secrets/skerry-mail.pem
 rm secrets/skerry-mail.key
@@ -617,18 +617,18 @@ Then upload `secrets/skerry-mail.crt`, the public half, under the app's **Certif
 
 #### 4. Scope the app to the mailbox in Exchange
 
-The two IDs here come from **Enterprise applications** > **Skerry Mail**, not from App registrations. The Object ID differs between the two pages, and Microsoft's instructions call this out.
+The two IDs here come from **Enterprise applications** > **Risk Register Mail**, not from App registrations. The Object ID differs between the two pages, and Microsoft's instructions call this out.
 
 ```powershell
 Connect-ExchangeOnline
 
-New-ServicePrincipal -AppId <Application ID> -ObjectId <Object ID from Enterprise applications> -DisplayName "Skerry Mail"
+New-ServicePrincipal -AppId <Application ID> -ObjectId <Object ID from Enterprise applications> -DisplayName "Risk Register Mail"
 
-New-ManagementScope -Name "Skerry Mail sender" `
+New-ManagementScope -Name "Risk Register sender" `
   -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'risk-register@yourdomain.com'"
 
-New-ManagementRoleAssignment -Name "Skerry Mail send" -App <Application ID> `
-  -Role "Application Mail.Send" -CustomResourceScope "Skerry Mail sender"
+New-ManagementRoleAssignment -Name "Risk Register Mail.Send" -App <Application ID> `
+  -Role "Application Mail.Send" -CustomResourceScope "Risk Register sender"
 ```
 
 #### 5. Prove the scope
@@ -645,6 +645,7 @@ The first shows `Application Mail.Send` with `InScope` True. The second must sho
 ```env
 MAIL_TRANSPORT=graph
 MAIL_FROM=risk-register@yourdomain.com
+MAIL_NAME=Risk Register
 GRAPH_TENANT_ID=<Directory (tenant) ID>
 GRAPH_CLIENT_ID=<Application (client) ID>
 GRAPH_CERT_PATH=/app/secrets/skerry-mail.pem
