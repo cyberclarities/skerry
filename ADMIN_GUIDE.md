@@ -1,6 +1,6 @@
 # Skerry Administrator Guide
 
-**Version:** 1.10  
+**Version:** 1.10.1  
 **Platform:** Flask 3.1 · Gunicorn 26 · Caddy 2.11 · SQLite · Docker Compose  
 **Audience:** IT administrators responsible for deployment, maintenance, and user access
 
@@ -286,6 +286,8 @@ RISK_APPETITE_THRESHOLD=8
 # smtp, or graph for Microsoft 365 (section 7.3)
 MAIL_TRANSPORT=smtp
 MAIL_FROM=skerry@example.com
+# The name in subject tags and ticket text, and the SMTP sender name
+MAIL_NAME=Risk Register
 
 # Microsoft Graph: a separate app registration from SSO, scoped in Exchange
 # to the MAIL_FROM mailbox. Certificate preferred; it wins if both are set.
@@ -546,7 +548,7 @@ The mail server, or Microsoft, gets 30 seconds to answer before a send is given 
 - **Send risks to the Service Desk.** On or off. Off by default. Cannot be switched on without an address.
 - **Service Desk address.** Where tickets go. See 7.2.
 - **Send new risks automatically.** Off (default), RED only, RED and AMBER, or every new risk. Covers risks created by hand and from Spotlight.
-- **What goes in the ticket.** Always included: risk ID, rating, residual score against appetite, status, action owner, risk owner, due date, source, who logged it, and a link. Category, treatment, and NIST CSF mapping are on by default. Asset/system, threat description, vulnerability detail, remediation action, affected hosts, and CVEs are marked sensitive and off by default. The subject uses the first sentence of the threat only when the threat field is on; otherwise it reads "<Category> risk logged in Skerry".
+- **What goes in the ticket.** Always included: risk ID, rating, residual score against appetite, status, action owner, risk owner, due date, source, who logged it, and a link. Category, treatment, and NIST CSF mapping are on by default. Asset/system, threat description, vulnerability detail, remediation action, affected hosts, and CVEs are marked sensitive and off by default. The subject uses the first sentence of the threat only when the threat field is on; otherwise it reads "<Category> risk logged in Risk Register". The name comes from `MAIL_NAME`.
 - **Daily notices.** On/off for each.
 - **Send test.** Sends a sample risk marked `[TEST]` to the address, with the saved choices. Ticketing does not need to be on for the test, so you can check the address before turning it on.
 
@@ -583,7 +585,7 @@ Use this on a Microsoft 365 tenant. Skerry signs in as its own app and sends as 
 
 #### 1. Create the sending mailbox
 
-A shared mailbox, for example `skerry@yourdomain.com`. A shared mailbox needs no license. Give the people who watch it Full Access: the Service Desk sends its "incident created" notice here (7.2), and Skerry keeps a copy of everything it sends in Sent Items.
+A shared mailbox, for example `skerry@yourdomain.com`, with the display name `Risk Register`. On Graph, the display name is the sender name people see; Skerry cannot override it. A shared mailbox needs no license. Give the people who watch it Full Access: the Service Desk sends its "incident created" notice here (7.2), and Skerry keeps a copy of everything it sends in Sent Items.
 
 #### 2. Register the app
 
@@ -1294,6 +1296,7 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `RISK_APPETITE_THRESHOLD` | `8` | Residual score above this value is flagged as exceeding risk appetite. |
 | `MAIL_TRANSPORT` | `smtp` | `smtp`, or `graph` for Microsoft 365. See [7.3](#73-microsoft-365-through-microsoft-graph). |
 | `MAIL_FROM` | _(blank)_ | From address for either transport. On Graph, the shared mailbox the app is scoped to. Blank falls back to `SMTP_FROM`. |
+| `MAIL_NAME` | `Risk Register` | The name mail goes out under: the `[Risk Register]` tag on notice subjects, the Service Desk ticket text, and the sender name on SMTP. On Graph, the sender name is the mailbox display name, set in Exchange. |
 | `GRAPH_TENANT_ID` | _(blank)_ | Directory (tenant) ID. Graph only. |
 | `GRAPH_CLIENT_ID` | _(blank)_ | Application (client) ID of the mail app registration, not the SSO one. Graph only. |
 | `GRAPH_CERT_PATH` | _(blank)_ | Path inside the container to a PEM file holding the private key and certificate, normally `/app/secrets/skerry-mail.pem`. Wins over the secret when both are set. |

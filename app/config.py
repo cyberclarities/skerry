@@ -100,6 +100,10 @@ class Config:
     # The From address for either transport. Blank falls back to SMTP_FROM,
     # so a 1.9 .env keeps working.
     MAIL_FROM = os.environ.get("MAIL_FROM", "")
+    # The name the mail goes out under: subject tags, ticket text, and the
+    # SMTP From display name. On Graph the display name is the mailbox's own,
+    # set in Exchange.
+    MAIL_NAME = os.environ.get("MAIL_NAME", "Risk Register")
     GRAPH_TENANT_ID = os.environ.get("GRAPH_TENANT_ID", "")
     GRAPH_CLIENT_ID = os.environ.get("GRAPH_CLIENT_ID", "")
     # One of the two. The certificate wins when both are set.

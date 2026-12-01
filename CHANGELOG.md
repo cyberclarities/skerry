@@ -3,6 +3,20 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## 1.10.1 (2026-12-01)
+
+### Email
+- **Mail goes out as "Risk Register", not "Skerry".** Notice subjects read
+  `[Risk Register] Overdue Action: SKR-042`, and the Service Desk ticket says
+  "Logged in Risk Register" and "Sent by Risk Register". If a mail rule or a
+  Service Desk rule matches on `[Skerry]`, change it to `[Risk Register]`.
+- **`MAIL_NAME`** sets the name, default `Risk Register`. On SMTP it is also
+  the sender name. On Graph the sender name is the mailbox display name,
+  set in Exchange.
+
+### Upgrading
+- Rebuild: `docker compose up -d --build`. No settings change.
+
 ## 1.10 (2026-11-30)
 
 ### Email through Microsoft 365

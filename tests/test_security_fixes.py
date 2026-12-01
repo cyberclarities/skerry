@@ -304,7 +304,7 @@ def test_accepted_risk_gets_review_due_email_but_no_escalation(app, monkeypatch)
     monkeypatch.setattr(eu, "_send", lambda to, subject, body: sent.append((to, subject)))
     eu.run_daily_notifications(app)
 
-    assert sent == [(["own@example.org"], "[Skerry] Review Due: SKR-001")]
+    assert sent == [(["own@example.org"], "[Risk Register] Review Due: SKR-001")]
 
 
 # ── 2.2 ─────────────────────────────────────────────────────────────────────

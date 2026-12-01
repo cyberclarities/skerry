@@ -18,7 +18,7 @@ from datetime import date
 from flask import current_app
 
 from app import app_settings as settings
-from app.email_utils import deliver, mail_configured, mail_problem
+from app.email_utils import deliver, mail_configured, mail_name, mail_problem
 
 log = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ def _summary(risk, fields):
         if len(first) > SUBJECT_SUMMARY_MAX:
             first = first[:SUBJECT_SUMMARY_MAX - 3].rstrip() + "..."
         return first.rstrip(".")
-    return f"{risk.risk_category or 'Uncategorized'} risk logged in Skerry"
+    return f"{risk.risk_category or 'Uncategorized'} risk logged in {mail_name()}"
 
 
 def _score(value):
@@ -93,7 +93,7 @@ def _spotlight_facts(risk):
         if kev:
             source += f", {kev} in CISA KEV"
     else:
-        source = "Entered in Skerry"
+        source = f"Entered in {mail_name()}"
     return {"hosts": hosts, "cves": cves, "source": source}
 
 
@@ -115,9 +115,10 @@ def compose(risk, fields=None, resend=False, facts=None, link=None):
     logged_by = risk.created_by.name if getattr(risk, "created_by", None) else "an unknown user"
     identified = risk.date_identified.isoformat() if risk.date_identified else "an unrecorded date"
 
+    name = mail_name()
     lines = [
-        f"Logged in Skerry by {logged_by} on {identified}. The requester on this "
-        "ticket is Skerry's system account; the owners below hold the work.",
+        f"Logged in {name} by {logged_by} on {identified}. The requester on this "
+        f"ticket is the {name} system account; the owners below hold the work.",
     ]
     if resend:
         lines.append("This risk was sent before. Check for an earlier incident "
@@ -159,7 +160,7 @@ def compose(risk, fields=None, resend=False, facts=None, link=None):
         f"Full record: {link}",
         "",
         "--",
-        f"Sent by Skerry. Status is tracked in Skerry: closing this ticket "
+        f"Sent by {name}. Status is tracked in {name}: closing this ticket "
         f"does not close {risk.risk_id}.",
     ]
     return subject, "\n".join(lines) + "\n"
@@ -249,13 +250,14 @@ class _SampleRisk:
     treatment = "Mitigate"
     nist_csf_subcategory = "PR.PS-02"
     asset_system = "Sample asset"
-    threat_description = ("TEST MESSAGE from Skerry. This is not a real risk; "
-                          "close this incident.")
     vulnerability_detail = "Sample vulnerability detail."
     remediation_action = "Sample remediation action."
     created_by = None
 
     def __init__(self, user):
+        # Set here, not on the class: the name comes from the app's config.
+        self.threat_description = (f"TEST MESSAGE from {mail_name()}. This is not "
+                                   "a real risk; close this incident.")
         self.date_identified = date.today()
         self.due_date = date.today()
         self.created_by = user

@@ -6,6 +6,7 @@ import smtplib
 import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 
 from flask import current_app
 from jinja2 import Environment
@@ -71,6 +72,12 @@ def mail_from(cfg=None) -> str:
     return (cfg.get("MAIL_FROM") or cfg.get("SMTP_FROM") or "").strip()
 
 
+def mail_name(cfg=None) -> str:
+    """The name mail goes out under. MAIL_NAME, default "Risk Register"."""
+    cfg = cfg if cfg is not None else current_app.config
+    return (cfg.get("MAIL_NAME") or "Risk Register").strip()
+
+
 def mail_problem(cfg=None):
     """Why mail cannot go, in words for an admin, or None when it can."""
     cfg = cfg if cfg is not None else current_app.config
@@ -112,7 +119,7 @@ def deliver(to_addresses: list[str], subject: str, body: str):
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"] = sender
+    msg["From"] = formataddr((mail_name(cfg), sender))
     msg["To"] = ", ".join(to_addresses)
     msg.attach(MIMEText(body, "plain"))
 
@@ -186,14 +193,14 @@ def notify_overdue(risk, base_url: str):
     if not recipients:
         return
     body = OVERDUE_TEMPLATE.render(risk=risk, base_url=base_url)
-    _send(recipients, f"[Skerry] Overdue Action: {risk.risk_id}", body)
+    _send(recipients, f"[{mail_name()}] Overdue Action: {risk.risk_id}", body)
 
 
 def notify_board_escalation(risk, admin_emails: list[str], base_url: str):
     if not admin_emails:
         return
     body = ESCALATION_TEMPLATE.render(risk=risk, base_url=base_url)
-    _send(admin_emails, f"[Skerry] Board Escalation: {risk.risk_id}", body)
+    _send(admin_emails, f"[{mail_name()}] Board Escalation: {risk.risk_id}", body)
 
 
 def notify_review_due(risk, base_url: str):
@@ -201,7 +208,7 @@ def notify_review_due(risk, base_url: str):
     if not recipients:
         return
     body = REVIEW_DUE_TEMPLATE.render(risk=risk, base_url=base_url)
-    _send(recipients, f"[Skerry] Review Due: {risk.risk_id}", body)
+    _send(recipients, f"[{mail_name()}] Review Due: {risk.risk_id}", body)
 
 
 # The review rule lives in app/assurance.py, shared with the dashboard and

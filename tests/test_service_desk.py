@@ -174,7 +174,7 @@ def test_send_opens_one_incident_and_is_recorded(app, outbox):
     assert len(outbox) == 1
     to, subject, body = outbox[0]
     assert to == [DESK]
-    assert subject == "SKR-001 [RED] New risk: Infrastructure risk logged in Skerry"
+    assert subject == "SKR-001 [RED] New risk: Infrastructure risk logged in Risk Register"
     assert "Rating: RED (residual 25; appetite is 8)" in body
     assert "Action Owner: Ada Action" in body
     assert "Due Date: 2026-12-10" in body
@@ -394,3 +394,55 @@ def test_send_history_survives_a_delete_under_the_tombstone(app, outbox):
     new_pk = _red_risk(app)
     assert new_pk == pk
     assert "Not sent to the Service Desk yet" in c.get(f"/risks/{new_pk}").get_data(as_text=True)
+
+
+# ── The name mail goes out under (MAIL_NAME) ─────────────────────────────
+def test_ticket_says_risk_register_not_skerry(app, outbox):
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    c.post(f"/risks/{pk}/ticket/send")
+    _, subject, body = outbox[0]
+    assert "Skerry" not in subject and "Skerry" not in body
+    assert "Logged in Risk Register by" in body
+    assert "the Risk Register system account" in body
+    assert "Sent by Risk Register. Status is tracked in Risk Register" in body
+
+
+def test_mail_name_can_be_changed(outbox):
+    app = _make_app(SMTP_HOST="mail.example.org", SMTP_FROM="skerry@example.org",
+                    MAIL_NAME="Security Risk Log")
+    c = _admin(app)
+    _configure(c)
+    pk = _red_risk(app)
+    c.post(f"/risks/{pk}/ticket/send")
+    _configure(c, fields=["threat"])  # the test message names the sender in its threat text
+    c.post("/settings/email/test")
+    (_, subject, body), (_, _, test_body) = outbox
+    assert subject.endswith("risk logged in Security Risk Log")
+    assert "Sent by Security Risk Log." in body
+    assert "TEST MESSAGE from Security Risk Log." in test_body
+
+
+def test_smtp_from_carries_the_display_name(app, monkeypatch):
+    import smtplib
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, *a, **k):
+            pass
+
+        def starttls(self, context=None):
+            pass
+
+        def sendmail(self, frm, to, msg):
+            sent["msg"] = msg
+
+        def quit(self):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    from app.email_utils import deliver
+    with app.app_context():
+        assert deliver(["a@example.org"], "s", "b") is None
+    assert "From: Risk Register <skerry@example.org>" in sent["msg"]
