@@ -1,6 +1,6 @@
 # Skerry User Guide
 
-**Version:** 1.11.1  
+**Version:** 1.11.2  
 **Platform:** Skerry, at the address your administrator gives you  
 **Audience:** Everyone with an account: Viewer, Operator, and Admin
 
@@ -131,7 +131,7 @@ The five most recently updated risk records, with direct links. Unlike the rest 
 
 Navigate to **Register** in the left sidebar.
 
-The full register loads by default, in Risk ID order. You do not need to know a Risk ID to find what you are looking for.
+The register loads in Risk ID order with closed risks hidden; turn off **Hide closed** to see them. You do not need to know a Risk ID to find what you are looking for.
 
 ### Search
 
@@ -146,7 +146,7 @@ These filters sit alongside the search bar:
 - **Status:** tick one or more statuses (Open, In Progress, Closed, Accepted). None ticked shows all.
 - **Exceeds Appetite:** risks over the risk appetite threshold (Yes), or under it (No).
 - **Service Desk:** risks that have been sent (Sent), risks that have not (Not sent), or risks where every send failed (Failed only). Shown once your administrator turns on Service Desk tickets. To work through older risks that never went to the desk, pick **Not sent** (and later **Failed only**), tick the risks, and click **Send selected to Service Desk**. See below.
-- **Hide closed:** hides Closed risks whatever else is picked.
+- **Hide closed:** on when the register opens, so you start with the risks still in play. Turn it off to see Closed risks too. While it is on, it hides Closed risks whatever else is picked. Opening a link that asks for Closed by status, with the switch not set, shows them.
 
 Filters can be combined. They are kept in the page address, so a refresh, the Back button, or a bookmark brings back the same view.
 

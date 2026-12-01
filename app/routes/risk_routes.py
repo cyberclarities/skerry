@@ -265,7 +265,16 @@ def list_risks():
     # Several statuses can be ticked at once; none ticked means all. Values
     # outside STATUSES are dropped rather than trusted.
     status_filters = [s for s in request.args.getlist("status") if s in STATUSES]
-    hide_closed = request.args.get("hide_closed", "") in ("1", "on", "true", "yes")
+    # Hide closed is on by default. The form sends a hidden hide_closed=0
+    # ahead of the switch, so a switch turned off still says so; the last
+    # value wins. With nothing in the address (the sidebar link, a bookmark
+    # from before), closed risks are hidden, unless the person asked for
+    # Closed by status, which would otherwise show an empty page.
+    hide_values = request.args.getlist("hide_closed")
+    if hide_values:
+        hide_closed = hide_values[-1] in ("1", "on", "true", "yes")
+    else:
+        hide_closed = "Closed" not in status_filters
     owner_filter = request.args.get("owner", "").strip()
     appetite_filter = request.args.get("appetite", "")
     desk_filter = request.args.get("desk", "")

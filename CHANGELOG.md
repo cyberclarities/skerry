@@ -3,6 +3,17 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## 1.11.2 (2026-12-01)
+
+### Register
+- **Hide closed is on by default.** The register opens on the risks still
+  in play. Turn the switch off to see closed ones; that choice is kept in
+  the page address like the other filters. A link asking for Closed by
+  status, with the switch not set, still shows them.
+
+### Upgrading
+- Rebuild: `docker compose up -d --build`. No settings or database change.
+
 ## 1.11.1 (2026-12-01)
 
 ### Spotlight Ingest

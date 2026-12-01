@@ -88,6 +88,9 @@
       {% endif %}
       <div class="col-md d-flex align-items-end">
         <div class="form-check form-switch small mb-1">
+          {# Sent first so a switch turned off still reaches the server;
+             when it is on, its "1" comes after and wins. #}
+          <input type="hidden" name="hide_closed" value="0">
           <input class="form-check-input" type="checkbox" role="switch" name="hide_closed"
                  value="1" id="hide-closed" {{ "checked" if hide_closed }}>
           <label class="form-check-label text-nowrap" for="hide-closed">Hide closed</label>

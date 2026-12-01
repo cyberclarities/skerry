@@ -1,6 +1,6 @@
 # Skerry Administrator Guide
 
-**Version:** 1.11.1  
+**Version:** 1.11.2  
 **Platform:** Flask 3.1 · Gunicorn 26 · Caddy 2.11 · SQLite · Docker Compose  
 **Audience:** IT administrators responsible for deployment, maintenance, and user access
 
