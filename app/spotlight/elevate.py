@@ -24,7 +24,7 @@ import logging
 from collections import Counter
 from datetime import date, datetime, timezone
 
-from ..models import Risk, VulnerabilityFinding, db
+from ..models import AuditLog, Risk, VulnerabilityFinding, db
 from ..models_spotlight import (
     INGEST_DISMISSED,
     INGEST_ELEVATED,
@@ -635,17 +635,24 @@ def sync_elevated_statuses():
     """Push Spotlight remediation status onto the copied register findings.
 
     Only ever flips a copied VulnerabilityFinding to Remediated when
-    Spotlight says the finding closed. It does not reopen, and it does not
-    touch severity, rating, or dates -- an operator may have corrected those
-    by hand, and a sync job overwriting a human correction is exactly the
-    kind of quiet damage that erodes trust in the register.
+    Spotlight says the finding closed. It does not touch severity, rating,
+    or dates -- an operator may have corrected those by hand, and a sync job
+    overwriting a human correction is exactly the kind of quiet damage that
+    erodes trust in the register. Reopens are reopen_elevated()'s job.
+
+    Expired is deliberately not here. Spotlight marks a finding expired when
+    the host is deleted or has been offline 45 days; nobody verified a fix,
+    so the register does not claim one. See note_expired_elevated().
+
+    Each flip is written to the risk's audit log, so "when did this become
+    Remediated, and who said so?" has an answer.
 
     Returns the number of rows updated.
     """
     staged = (
         SpotlightFinding.query
         .filter(SpotlightFinding.vuln_finding_id.isnot(None))
-        .filter(SpotlightFinding.spotlight_status.in_(("closed", "expired")))
+        .filter(SpotlightFinding.spotlight_status == "closed")
         .all()
     )
     updated = 0
@@ -654,9 +661,73 @@ def sync_elevated_statuses():
         if copied is None:
             continue  # the risk was deleted; nothing to update
         if copied.status != "Remediated":
+            _audit(copied, copied.status, "Remediated",
+                   "Spotlight no longer reports it open on "
+                   f"{finding.hostname or finding.aid}")
             copied.status = "Remediated"
             updated += 1
     if updated:
         db.session.commit()
         log.info("Marked %s elevated finding(s) Remediated from Spotlight status", updated)
     return updated
+
+
+def _audit(copied, old, new, why):
+    """One audit row on the copy's risk. user_id is empty: the sync did it."""
+    db.session.add(AuditLog(
+        risk_id=copied.risk_id, user_id=None, action="updated",
+        field_name=f"Vulnerability {copied.cve_id} status",
+        old_value=old, new_value=f"{new} ({why})"[:2000],
+    ))
+
+
+def reopen_elevated(finding_ids):
+    """Set risk copies back to Open for findings Spotlight reports open again.
+
+    finding_ids are staged findings that this sync saw go from closed (or
+    expired) to open. A copy left Remediated would tell the risk owner the
+    CVE is fixed while it sits on the host again, and the queue would not
+    show it either, because the finding is marked elevated. Only a copy
+    that says Remediated is changed. Returns the number set back to Open.
+    """
+    updated = 0
+    for fid in finding_ids:
+        finding = db.session.get(SpotlightFinding, fid)
+        if finding is None or finding.vuln_finding_id is None:
+            continue
+        copied = db.session.get(VulnerabilityFinding, finding.vuln_finding_id)
+        if copied is None or copied.status != "Remediated":
+            continue
+        _audit(copied, "Remediated", "Open",
+               f"Spotlight reports it open again on {finding.hostname or finding.aid}")
+        copied.status = "Open"
+        updated += 1
+    if updated:
+        db.session.commit()
+    return updated
+
+
+def note_expired_elevated(finding_ids):
+    """Record on each risk that a copied finding's host went away.
+
+    The copy stays Open. Spotlight stopped reporting it because the host
+    was deleted or has been offline 45 days, not because anyone confirmed
+    a fix. The risk owner decides: mark it Remediated if the host is
+    retired, or chase the machine down if it is not. Returns rows noted.
+    """
+    noted = 0
+    for fid in finding_ids:
+        finding = db.session.get(SpotlightFinding, fid)
+        if finding is None or finding.vuln_finding_id is None:
+            continue
+        copied = db.session.get(VulnerabilityFinding, finding.vuln_finding_id)
+        if copied is None or copied.status == "Remediated":
+            continue
+        _audit(copied, copied.status, copied.status,
+               f"left as is: Spotlight marked it expired on "
+               f"{finding.hostname or finding.aid}, meaning the host was "
+               "deleted or offline 45 days, not that it was patched")
+        noted += 1
+    if noted:
+        db.session.commit()
+    return noted

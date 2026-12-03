@@ -85,10 +85,10 @@
           <td class="small">{{ r.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
           <td class="small">{{ r.trigger }}</td>
           <td>
-            <span class="badge {{ {'success':'bg-success','failed':'bg-danger','running':'bg-secondary'}.get(r.status,'bg-light text-dark') }}">
+            <span class="badge {{ {'success':'bg-success','partial':'bg-warning text-dark','failed':'bg-danger','running':'bg-secondary'}.get(r.status,'bg-light text-dark') }}">
               {{ r.status }}</span>
             {% if r.error_message %}
-              <div class="small text-danger">{{ r.error_message|truncate(120) }}</div>
+              <div class="small {{ 'text-warning-emphasis' if r.status == 'partial' else 'text-danger' }}">{{ r.error_message|truncate(240) }}</div>
             {% endif %}
           </td>
           <td class="text-center">{{ r.records_fetched }}</td>

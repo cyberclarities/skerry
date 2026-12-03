@@ -1330,9 +1330,10 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `FALCON_CLOUD_REGION` | `us-1` | `us-1`, `us-2`, `eu-1`, `us-gov-1`, or `us-gov-2`. The wrong region returns 401 with a valid key. |
 | `FALCON_BASE_URL` | _(blank)_ | Sets the API URL directly; overrides the region. |
 | `FALCON_HTTP_TIMEOUT` | `60` | Seconds per CrowdStrike API call. |
-| `SPOTLIGHT_FQL_FILTER` | `status:'open',status:'reopen'` | The FQL filter the sync sends. Required by the API; narrow it for a large tenant. |
+| `SPOTLIGHT_FQL_FILTER` | `status:'open',status:'reopen',status:'expired'` | The FQL filter the sync sends. Required by the API. Keep `expired` in it, or a retired host reads as patched; do not narrow by severity. See SPOTLIGHT_INGEST.md 3.3. |
 | `SPOTLIGHT_SEVERITIES` | `CRITICAL,HIGH` | Severities kept in the queue, enforced in Skerry on every record. |
-| `SPOTLIGHT_PAGE_SIZE` | `400` | Records per API page. |
+| `SPOTLIGHT_PAGE_SIZE` | `1000` | Records per API page, up to 5000. |
+| `SPOTLIGHT_MAX_PAGES` | `1000` | Most pages one sync fetches. Page size times this is the most one sync can pull; a run that hits it is recorded as partial and closes nothing. |
 | `SPOTLIGHT_SYNC_ENABLED` | `false` | Turns on the nightly sync. Manual syncs work either way. |
 | `SPOTLIGHT_SYNC_HOUR` | `5` | Hour of the nightly sync, container time. |
 | `SPOTLIGHT_SYNC_MINUTE` | `30` | Minute of the nightly sync. |

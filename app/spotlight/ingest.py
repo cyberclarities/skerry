@@ -21,11 +21,24 @@ The contract here is narrow and worth stating plainly:
     night it disappeared. The default filter fetches only open findings, so
     a patched CVE does not come back as "closed" -- it just stops coming
     back. Absence is only trusted from a sync that can prove it: one that
-    used the configured filter, finished every page, and returned at least
-    one record. A record Spotlight returns as closed is marked closed too.
+    used the configured filter, reached the end of Spotlight's results (no
+    next-page token, not the page cap, not an unexplained empty page), and
+    returned at least one record. A sync that stops short is recorded as
+    "partial", not "success", and closes nothing. A record Spotlight
+    returns as closed is marked closed too.
     Either way the row is **not deleted**, because a closed finding that was once elevated
     into a risk is evidence, and deleting evidence to tidy a queue is how
     you lose the ability to answer a question later.
+
+  * A finding Spotlight returns as expired (host deleted, or offline 45
+    days) is marked expired, not closed. Nobody patched it; the host went
+    quiet. Its copy on a risk is left Open and the risk's audit log says
+    why, because "remediated" is a claim and nothing here verified it.
+
+  * A finding on a risk that Spotlight reports open again after it was
+    closed goes back to Open on the risk, with an audit entry. Otherwise a
+    rollback or reimage leaves the risk saying Remediated while the CVE is
+    back on the host, and the queue hides it because it is elevated.
 
   * Our triage state (`ingest_state`) is never overwritten by a sync. If an
     operator dismissed a finding last week, tonight's pull does not quietly
@@ -152,8 +165,10 @@ def upsert_finding(record, host, run_seen=None):
 
     Returns (finding, action) where action is 'created', 'updated',
     'closed' -- the row was already here and this sync is what flipped it
-    out of an open state -- or 'merged': another record for a host+CVE this
-    run already touched, folded into that row.
+    out of an open state -- 'expired' -- the same, but Spotlight says the
+    host went away rather than the CVE being fixed -- 'reopened' -- it was
+    closed or expired and is open again -- or 'merged': another record for
+    a host+CVE this run already touched, folded into that row.
 
     run_seen, when given, is a dict shared across one sync run. It lets
     several records for the same host+CVE (one per affected product) build
@@ -285,12 +300,14 @@ def upsert_finding(record, host, run_seen=None):
     if group is not None and not group["first"]:
         return finding, "merged"
     if action == "updated" and was_open and not finding.is_open:
-        action = "closed"
+        action = "expired" if finding.spotlight_status == "expired" else "closed"
+    elif action == "updated" and not was_open and finding.is_open:
+        action = "reopened"
     return finding, action
 
 
 # -- orchestration ------------------------------------------------------------
-def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=500):
+def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=None):
     """Pull Spotlight into the staging tables. Returns the SpotlightSyncRun.
 
     Every exit path leaves a completed run record behind -- success or
@@ -307,10 +324,18 @@ def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=
     db.session.add(run)
     db.session.commit()
 
+    if max_pages is None:
+        max_pages = int(config.get("SPOTLIGHT_MAX_PAGES", 1000))
+    page_size = int(config.get("SPOTLIGHT_PAGE_SIZE", 1000))
     severities = tuple(config.get("SPOTLIGHT_SEVERITIES") or DEFAULT_SEVERITIES)
+    if fql_filter is None and "expired" not in (fql or ""):
+        log.warning("SPOTLIGHT_FQL_FILTER does not include status:'expired'. "
+                    "Findings on retired or long-offline hosts will read as "
+                    "patched when they drop out. See SPOTLIGHT_INGEST.md.")
     deletions = {(d.aid, d.cve_id): d for d in SpotlightDeletion.query.all()}
     run_seen = {}
     open_keys = set()
+    reopened_ids, expired_ids = [], []
     below_severity = still_deleted = 0
 
     try:
@@ -318,7 +343,7 @@ def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=
         pending = 0
 
         for page, resources in client.iter_vulnerabilities(
-            fql, limit=int(config.get("SPOTLIGHT_PAGE_SIZE", 400)), max_pages=max_pages
+            fql, limit=page_size, max_pages=max_pages
         ):
             run.pages_fetched = page
             for record in resources:
@@ -368,13 +393,18 @@ def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=
                         if host is not None and host.id is None:
                             db.session.flush()  # need host.id for the finding FK
 
-                        _finding, action = upsert_finding(record, host, run_seen)
+                        finding, action = upsert_finding(record, host, run_seen)
                         if action == "created":
                             run.findings_created += 1
-                        elif action == "closed":
+                        elif action in ("closed", "expired"):
                             run.findings_closed += 1
-                        elif action == "updated":
+                        elif action in ("updated", "reopened"):
                             run.findings_updated += 1
+                        if finding.vuln_finding_id is not None:
+                            if action == "reopened":
+                                reopened_ids.append(finding.id)
+                            elif action == "expired":
+                                expired_ids.append(finding.id)
                         # "merged": a second record for a row this run already
                         # counted; counting it again would overstate the work.
                     if reopened:
@@ -399,7 +429,14 @@ def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=
         # configured filter (not a one-off manual one), every page fetched
         # (not truncated), and at least one record (an empty response is a
         # hiccup or a broken filter, not proof that everything was fixed).
+        # The client says whether it reached the end. A client that does
+        # not say (None) is not trusted: absence from a pull we cannot
+        # vouch for is not evidence of anything.
+        complete = getattr(client, "complete", None) is True
+        total = getattr(client, "total", None)
+        stop_reason = getattr(client, "stop_reason", None)
         trustworthy = (fql_filter is None
+                       and complete
                        and run.pages_fetched < max_pages
                        and run.records_fetched > 0)
         if trustworthy:
@@ -422,20 +459,48 @@ def run_sync(app, trigger="scheduled", user_id=None, fql_filter=None, max_pages=
         else:
             log.info("Spotlight sync: closure by absence skipped (%s).",
                      "manual filter" if fql_filter is not None else
+                     "the pull did not reach the end" if not complete else
                      "run hit the page limit" if run.pages_fetched >= max_pages else
                      "no records returned")
 
-        run.status = "success"
+        truncated = not complete or run.pages_fetched >= max_pages
+        if truncated:
+            # Say so on the run. A capped pull that reports "success" looks
+            # like it worked, and nothing ever closes while it keeps happening.
+            of_total = f" of {total:,}" if total is not None else ""
+            if stop_reason == "empty_page":
+                why = ("Spotlight returned an empty page that still pointed at "
+                       "more results")
+            else:
+                why = (f"the run hit the page cap ({max_pages:,} pages of "
+                       f"{page_size:,}); raise SPOTLIGHT_PAGE_SIZE (up to 5000) "
+                       f"or SPOTLIGHT_MAX_PAGES")
+            run.error_message = (
+                f"Partial: stopped at {run.records_fetched:,}{of_total} records "
+                f"because {why}. Findings past that point were not seen, and "
+                f"nothing was closed by absence this run.")[:2000]
+            log.warning("Spotlight sync partial: %s", run.error_message)
+        run.status = "partial" if truncated else "success"
         run.finished_at = _utcnow()
         db.session.commit()
 
         # Push closures onto findings already copied into risks, so a
         # patched CVE shows Remediated on its risk without anyone clicking
         # Reconcile. Only ever flips Open -> Remediated; see elevate.py.
-        from .elevate import sync_elevated_statuses
+        from .elevate import (note_expired_elevated, reopen_elevated,
+                              sync_elevated_statuses)
         remediated = sync_elevated_statuses()
         if remediated:
             log.info("Spotlight sync: %s elevated finding(s) marked Remediated.", remediated)
+        # Seen open again in this pull, so trustworthy even on a partial run.
+        reopened = reopen_elevated(reopened_ids)
+        if reopened:
+            log.warning("Spotlight sync: %s elevated finding(s) reopened; "
+                        "set back to Open on their risks.", reopened)
+        noted = note_expired_elevated(expired_ids)
+        if noted:
+            log.warning("Spotlight sync: %s elevated finding(s) on retired or "
+                        "inactive hosts left Open, not Remediated.", noted)
 
         log.info(
             "Spotlight sync complete: %s fetched, %s new, %s updated, %s closed, "

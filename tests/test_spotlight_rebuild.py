@@ -34,10 +34,12 @@ def rec(n, product="Google Chrome 120.0", severity="HIGH", status="open",
 
 
 class FakeClient:
+    """One page, then the end -- a complete pull, as the real client reports it."""
     def __init__(self, records):
         self.records = records
 
     def iter_vulnerabilities(self, fql, limit=400, max_pages=500):
+        self.total, self.complete, self.stop_reason = len(self.records), True, "end"
         yield 1, list(self.records)
 
 
@@ -51,7 +53,9 @@ def sync(app, monkeypatch, records, **kw):
     monkeypatch.setattr(ingest, "client_from_config", lambda _cfg: FakeClient(records))
     with app.app_context():
         run = ingest.run_sync(app, trigger="manual", **kw)
-        assert run.status == "success", run.error_message
+        # "partial" is a finished run that stopped short (page cap); the
+        # tests that cause one assert it themselves.
+        assert run.status in ("success", "partial"), run.error_message
         return run.id
 
 
@@ -166,9 +170,13 @@ def test_absence_proves_nothing_on_a_partial_sync(app, monkeypatch, kw):
     from app.models_spotlight import SpotlightDeletion
     sync(app, monkeypatch, [rec(1)])
     _delete_via_ui(app)
-    sync(app, monkeypatch, [rec(9, cve="CVE-2099-0001")], **kw)
+    run_id = sync(app, monkeypatch, [rec(9, cve="CVE-2099-0001")], **kw)
     with app.app_context():
         assert SpotlightDeletion.query.one().closed_seen_at is None
+        if "max_pages" in kw:
+            from app.models_spotlight import SpotlightSyncRun
+            assert app.extensions["sqlalchemy"].session.get(
+                SpotlightSyncRun, run_id).status == "partial"
 
 
 def test_findings_on_a_risk_cannot_be_deleted(app, monkeypatch):

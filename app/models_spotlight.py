@@ -328,7 +328,7 @@ class SpotlightSyncRun(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 
     trigger = db.Column(db.String(20), default="scheduled")  # scheduled | manual
-    status = db.Column(db.String(20), default="running", index=True)  # running|success|failed
+    status = db.Column(db.String(20), default="running", index=True)  # running|success|partial|failed
     fql_filter = db.Column(db.Text)
 
     started_at = db.Column(db.DateTime, default=_utcnow, index=True)

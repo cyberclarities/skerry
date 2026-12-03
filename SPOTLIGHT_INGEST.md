@@ -116,9 +116,13 @@ FALCON_CLOUD_REGION=us-1
 # FALCON_BASE_URL=https://api.us-2.crowdstrike.com
 
 # The Spotlight API requires an FQL filter — there is no "everything" query.
-SPOTLIGHT_FQL_FILTER=status:'open',status:'reopen'
+# Keep expired in it; see 3.3.
+SPOTLIGHT_FQL_FILTER=status:'open',status:'reopen',status:'expired'
 
-SPOTLIGHT_PAGE_SIZE=400
+# Records per request (max 5000) and requests per sync. The product is the
+# most one sync can pull. See section 4.
+SPOTLIGHT_PAGE_SIZE=1000
+SPOTLIGHT_MAX_PAGES=1000
 
 # Severities kept. Enforced in Skerry on every record, whatever the filter.
 SPOTLIGHT_SEVERITIES=CRITICAL,HIGH
@@ -133,15 +137,31 @@ It pulls exactly one record and reports what it found or what went wrong.
 
 ### 3.3 Choosing an FQL filter
 
-The default pulls every open and reopened finding. On a large estate that is
-a queue no one can work. Narrow it until the New count is a number a person
-can actually get through.
+The default pulls every open and reopened finding, plus expired ones. On a
+large estate that is a queue no one can work. Narrow it until the New count
+is a number a person can actually get through.
+
+Two rules hold whatever you narrow by:
+
+- **Keep `status:'expired'`.** Spotlight marks a finding expired when the
+  host is deleted or has not checked in for 45 days, and drops it from the
+  API three days later. Leave expired out and those findings simply stop
+  coming back, which Skerry cannot tell apart from a patch. A retired server
+  would read as remediated on its risk.
+- **Do not narrow by `cve.severity`.** `SPOTLIGHT_SEVERITIES` already keeps
+  only Critical and High. Skerry has to see the Medium and Low open records
+  so a CVE rescored below High is still known to be open; filter them out at
+  the API and a rescore looks like a fix.
+
+Narrowing by host (product type, tags, groups) is safe for closure only if
+you never change the filter afterward: a host that falls outside a new
+filter reads as patched on the next sync.
 
 FQL joins with `+` for AND and `,` for OR:
 
 | Goal | Filter |
 |---|---|
-| Open findings (default) | `status:'open',status:'reopen'` |
+| Open findings (default) | `status:'open',status:'reopen',status:'expired'` |
 | Open, High and Critical only | `status:'open'+cve.severity:['HIGH','CRITICAL']` |
 | Open, CISA KEV only | `status:'open'+cve.is_cisa_kev:true` |
 | Open on servers | `status:'open'+host_info.product_type_desc:'Server'` |
@@ -166,7 +186,12 @@ without changing `.env`.
 ## 4. How the sync behaves
 
 Endpoint: `GET /spotlight/combined/vulnerabilities/v1`, facets `cve`,
-`host_info`, `remediation`. Paged on the `after` token, 400 records a page.
+`host_info`, `remediation`. Paged on the `after` token,
+`SPOTLIGHT_PAGE_SIZE` records a page (default 1000, API maximum 5000), at
+most `SPOTLIGHT_MAX_PAGES` pages (default 1000). Their product is the most
+one sync can pull. Before 2026-12-03 the page size was fixed at 400 and the
+cap at 500, a 200,000-record ceiling that a mid-size tenant hits every
+night; a run stopped there closed nothing and still said success.
 
 | Situation | What happens |
 |---|---|
@@ -176,10 +201,12 @@ Endpoint: `GET /spotlight/combined/vulnerabilities/v1`, facets `cve`,
 | Same finding on a later pull | Row updated in place. No duplicate. Affected products reflect the latest pull. |
 | An operator deleted it, Spotlight still reports it open | **Skipped.** It stays out of the queue. |
 | An operator deleted it, Spotlight stopped reporting it | Marked closed on the Deleted list. If it ever comes back, that is a reopen: it returns as **New**. |
-| Spotlight stops reporting it (patched, host retired) | Marked **closed**, dated that night, and drops out of the queue. **Row kept.** The default filter fetches open findings only, so this is how a fix shows up. |
+| Spotlight stops reporting it (patched) | Marked **closed**, dated that night, and drops out of the queue. **Row kept.** The default filter fetches open findings only, so this is how a fix shows up. Only from a complete pull; see below. |
+| Spotlight reports it expired (host deleted, or offline 45 days) | Marked **expired** and drops out of the queue. **Row kept.** Not treated as a fix: a copy on a risk stays **Open** and the risk's audit log says the host went away. The risk owner decides whether to mark it Remediated. |
 | Re-rated below Critical/High while still open | **Left open.** The CVE is still on the host; only its score changed. An unelevated row is removed by the startup cleanup; an elevated one stays open on its risk. It is never reported as fixed. |
 | Spotlight reports it closed | Marked **closed**. **Row kept.** |
-| A closed finding is reported open again | Reopens in place. Its triage state is left alone. |
+| A closed finding is reported open again | Reopens in place. Its triage state is left alone. If it is on a risk and its copy says Remediated, the copy goes back to **Open**, with an audit entry. |
+| The pull stops short (page cap, or an empty page Spotlight says is not the end) | Run recorded as **partial**, with how far it got against Spotlight's total. Everything it did see is updated, but **nothing is closed by absence**. Raise `SPOTLIGHT_PAGE_SIZE` or `SPOTLIGHT_MAX_PAGES`. |
 | Operator already triaged or dismissed it | Triage state **left alone.** A sync never undoes a human decision. |
 | One malformed record | Counted as skipped, sync continues |
 | Token expires mid-run | Re-authenticates and continues |
@@ -194,17 +221,28 @@ elevated is evidence, and deleting evidence to tidy a queue is how you lose
 the ability to answer a question six months later.
 
 Closing by absence is trusted only from a sync that could have seen the
-finding: the configured filter (not a one-off manual filter), every page
-fetched (not stopped at the page limit), and at least one record returned.
-An empty response is treated as a hiccup or a broken filter, never as proof
-that everything was fixed. The same rule governs deleted findings.
+finding: the configured filter (not a one-off manual filter), a pull that
+reached the end (Spotlight sent no next-page token, or its own total was
+met), not stopped at the page cap, and at least one record returned. An
+empty response is treated as a hiccup or a broken filter, never as proof
+that everything was fixed. An empty page that still points at more results
+is not the end either; trusting it once closed every finding past it. The
+same rule governs deleted findings.
 
-After every successful sync, closures are pushed onto findings already
+After every sync that finishes, closures are pushed onto findings already
 copied into risks: they flip to *Remediated*, and nothing else changes. A
-severity or date an operator corrected by hand is never overwritten, and a
-Remediated finding is not flipped back if Spotlight later reopens it; the
-queue shows the reopen, and the operator decides. **Reconcile remediated
-findings** on the Sync page runs the same step on demand.
+severity or date an operator corrected by hand is never overwritten. If
+Spotlight later reports the finding open again, the copy goes back to
+*Open*; a rollback or reimage would otherwise leave the risk saying fixed,
+and the queue would not show it either, because the finding is elevated.
+Expired findings are never flipped to Remediated. Each of these changes is
+written to the risk's audit log. **Reconcile remediated findings** on the
+Sync page runs the Remediated step on demand.
+
+If your runs have been stopping at the old 200,000 ceiling, the first
+complete run after the upgrade closes every finding patched since, in one
+night, and flips the elevated ones to Remediated. Tell the risk owners
+before it happens.
 
 ---
 
@@ -240,8 +278,8 @@ Then either:
   a risk cannot be deleted; it is that risk's evidence.
 
 "Stopped reporting it" is judged only by a scheduled or default manual sync
-that completes all its pages. A manual sync with a one-off filter, or a run
-that hits the page limit, proves nothing by what it left out.
+that reaches the end of Spotlight's results. A manual sync with a one-off
+filter, or a run recorded as partial, proves nothing by what it left out.
 
 ### 5.1 Working by CVE
 

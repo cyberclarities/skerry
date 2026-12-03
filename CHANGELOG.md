@@ -3,6 +3,39 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
+## Unreleased
+
+### Spotlight Ingest
+- **The sync can pull more than 200,000 records.** Page size was fixed at
+  400 and the page cap at 500, so a larger tenant stopped at exactly
+  200,000 every night, closed nothing, and reported success. Page size is
+  now `SPOTLIGHT_PAGE_SIZE` (default 1000, maximum 5000) and the cap is
+  `SPOTLIGHT_MAX_PAGES` (default 1000).
+- **A run that stops short says so.** It is recorded as **partial**, not
+  success, with how far it got against Spotlight's own total, and it closes
+  nothing by absence.
+- **An empty page is not the end of the results.** If Spotlight sends an
+  empty page that still points at more, the run stops and is partial. It
+  used to be trusted as complete, which closed every finding past it.
+- **A retired host is not a patch.** The default filter now includes
+  `status:'expired'` (host deleted, or offline 45 days). Expired findings
+  are marked expired, not closed, and their copies on risks stay Open with
+  an audit note, instead of reading Remediated.
+- **A reopen reaches the risk.** A finding on a risk that Spotlight reports
+  open again goes back from Remediated to Open.
+- **Status changes on risks are audited.** Every Remediated, reopen, and
+  expired change the sync makes is written to the risk's audit log.
+
+### Upgrading
+- In `.env`: set `SPOTLIGHT_PAGE_SIZE=1000` (400 now leaves the ceiling at
+  400,000), add `SPOTLIGHT_MAX_PAGES=1000`, and add `status:'expired'` to
+  `SPOTLIGHT_FQL_FILTER`. A filter set in `.env` overrides the new default,
+  and the sync logs a warning while expired is missing.
+- If Sync history shows runs stopped at 200,000, the first complete run
+  closes every finding patched since in one night, and flips the elevated
+  ones to Remediated. Tell the risk owners first.
+- Rebuild: `docker compose up -d --build`. No database change.
+
 ## 1.11.2 (2026-12-01)
 
 ### Register

@@ -37,7 +37,10 @@ CLOUD_REGIONS = {
 # there is no hostname, only an agent ID.
 DEFAULT_FACETS = ("cve", "host_info", "remediation")
 
-MAX_LIMIT = 400  # combined endpoint allows 5000; 400 keeps responses sane
+# The combined endpoint allows up to 5000 per page. The old cap of 400 made
+# the 500-page ceiling a hard 200,000-record limit, which a mid-size tenant
+# hits every night. SPOTLIGHT_PAGE_SIZE picks the actual size, up to this.
+MAX_LIMIT = 5000
 
 
 class SpotlightError(RuntimeError):
@@ -121,7 +124,15 @@ class FalconSpotlightClient:
 
         after = None
         page = 0
+        fetched = 0
         url = f"{self.base_url}/spotlight/combined/vulnerabilities/v1"
+
+        # Read these after the loop. `complete` is True only when the pull
+        # demonstrably reached the end; closure by absence depends on it.
+        # `stop_reason` says why it stopped: end | empty_page | max_pages.
+        self.total = None
+        self.complete = False
+        self.stop_reason = "max_pages"
 
         while page < max_pages:
             params = [("filter", fql_filter), ("limit", min(limit, MAX_LIMIT))]
@@ -139,14 +150,32 @@ class FalconSpotlightClient:
 
             resources = body.get("resources") or []
             page += 1
+            fetched += len(resources)
+            pagination = (body.get("meta") or {}).get("pagination") or {}
+            if pagination.get("total") is not None:
+                try:
+                    self.total = int(pagination["total"])
+                except (TypeError, ValueError):
+                    pass
+            after = pagination.get("after")
             yield page, resources
 
-            pagination = (body.get("meta") or {}).get("pagination") or {}
-            after = pagination.get("after")
-            # Done when there is no next-page token or the page came back
-            # empty. A short page alone is not trusted as the end: the API
-            # can return one mid-stream with a token still to follow.
-            if not after or not resources:
+            # No next-page token is the end, and the only end we take on
+            # its own word. An empty page that still carries a token is
+            # ambiguous: stop rather than loop on it, but count the pull as
+            # complete only if Spotlight's own total says nothing is left.
+            # Trusting it blindly closed every finding past that page.
+            if not after:
+                self.complete = True
+                self.stop_reason = "end"
+                return
+            if not resources:
+                self.complete = self.total is not None and fetched >= self.total
+                self.stop_reason = "empty_page"
+                log.warning(
+                    "Spotlight returned an empty page with a next-page token "
+                    "after %s record(s) of %s; stopping.", fetched,
+                    self.total if self.total is not None else "an unknown total")
                 return
 
         log.warning("Stopped at max_pages=%s; results may be incomplete.", max_pages)

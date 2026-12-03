@@ -64,15 +64,24 @@ class Config:
     FALCON_HTTP_TIMEOUT = int(os.environ.get("FALCON_HTTP_TIMEOUT", 60))
 
     # The Spotlight API requires an FQL filter -- there is no "everything"
-    # query. Default pulls currently-open findings that are not suppressed.
-    # Widen or narrow this per tenant; a 40,000-host estate should probably
-    # add cve.severity or host_info.asset_criticality to keep the queue
-    # something a person can actually work.
+    # query. Default pulls open and reopened findings, plus expired ones.
+    # Expired is Spotlight's word for "the host was deleted or has not
+    # checked in for 45 days". Leave it out and those findings just stop
+    # coming back, which Skerry cannot tell apart from a patch: the host
+    # reads as remediated when nobody fixed anything.
+    #
+    # Do NOT add cve.severity here to cut the pull. Skerry has to see
+    # Medium and Low open records so a CVE rescored below High is not
+    # mistaken for patched. SPOTLIGHT_SEVERITIES does the narrowing.
     SPOTLIGHT_FQL_FILTER = os.environ.get(
         "SPOTLIGHT_FQL_FILTER",
-        "status:'open',status:'reopen'",
+        "status:'open',status:'reopen',status:'expired'",
     )
-    SPOTLIGHT_PAGE_SIZE = int(os.environ.get("SPOTLIGHT_PAGE_SIZE", 400))
+    # Records per request (API maximum 5000) and the most requests one sync
+    # will make. Their product is the ceiling on a single pull. A run that
+    # hits it is recorded as "partial" and closes nothing.
+    SPOTLIGHT_PAGE_SIZE = int(os.environ.get("SPOTLIGHT_PAGE_SIZE", 1000))
+    SPOTLIGHT_MAX_PAGES = int(os.environ.get("SPOTLIGHT_MAX_PAGES", 1000))
     SPOTLIGHT_SYNC_ENABLED = _flag("SPOTLIGHT_SYNC_ENABLED", "false")
 
     # Severities the ingest keeps (CVE severity as Spotlight reports it).
