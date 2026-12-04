@@ -114,8 +114,8 @@
                        class="form-check-input row-check"
                        {{ 'disabled' if f.elevation_id }} checked></td>
             <td>
-              <a href="{{ url_for('ingest.cve_detail', cve_id=f.cve_id) }}"
-                 class="text-decoration-none">{{ f.cve_id or '—' }}</a> {{ b.kev(f) }}
+              {% if f.cve_id %}<a href="{{ url_for('ingest.cve_detail', cve_id=f.cve_id) }}"
+                 class="text-decoration-none">{{ f.cve_id }}</a>{% else %}<span class="text-muted" title="Spotlight reported this finding without a CVE ID">—</span>{% endif %} {{ b.kev(f) }}
             </td>
             {% set products = (f.product_name_version or '').split(', ') if f.product_name_version else [] %}
             <td class="small text-muted" title="{{ f.product_name_version or '' }}">

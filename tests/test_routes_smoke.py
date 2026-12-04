@@ -443,3 +443,37 @@ def test_database_download_is_a_complete_consistent_copy(client):
         assert conn.execute("SELECT count(*) FROM users").fetchone()[0] >= 1
     finally:
         conn.close()
+
+
+def test_host_page_with_a_finding_that_has_no_cve_id(client):
+    """A host with one real CVE plus a CVE-less Spotlight record.
+
+    Spotlight can return a vulnerability with no CVE ID. When it sat on a host
+    beside exactly one real CVE, the elevation proposal took the single-CVE
+    path, let the CVE-less row lead the write-up, and the host page 500'd.
+    """
+    import copy
+    import json
+    c, application = client
+    from app.models import db
+    from app.spotlight.ingest import upsert_finding, upsert_host
+
+    base = json.load(open(os.path.join(os.path.dirname(__file__),
+                                       "sample_spotlight_payload.json")))["resources"][0]
+    real = copy.deepcopy(base)
+    blank = copy.deepcopy(base)
+    blank["id"] = base["aid"] + "_nocve_1"
+    blank["cve"]["id"] = None
+    blank["cve"]["base_score"] = 9.9   # outranks the real CVE for the lead
+
+    with application.app_context():
+        for record in (real, blank):
+            host, _ = upsert_host(record)
+            if host is not None and host.id is None:
+                db.session.flush()
+            upsert_finding(record, host)
+        db.session.commit()
+
+    for path in (f"/ingest/host/{base['aid']}", "/ingest/findings"):
+        resp = c.get(path)
+        assert resp.status_code == 200, f"{path} -> {resp.status_code}"

@@ -208,7 +208,11 @@ def _lead_finding(findings):
     row would do. Picking deliberately means a row with missing facets never
     ends up as the voice of the risk.
     """
-    return max(findings, key=lambda f: (bool(f.is_cisa_kev), f.cve_base_score or 0,
+    # A row with no CVE ID never speaks for the CVE. A host can carry one real
+    # CVE plus a CVE-less Spotlight record; letting the latter lead put None
+    # at the top of the write-up and 500'd the host page.
+    return max(findings, key=lambda f: (bool(f.cve_id), bool(f.is_cisa_kev),
+                                        f.cve_base_score or 0,
                                         bool(f.cve_description)))
 
 
