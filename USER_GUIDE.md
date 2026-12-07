@@ -135,7 +135,7 @@ The register loads in Risk ID order with closed risks hidden; turn off **Hide cl
 
 ### Search
 
-The search bar at the top matches against Risk ID, threat description, asset/system, and risk owner. Type any part of a phrase and press Enter or click the search button. The results update in place.
+The search bar at the top matches against Risk ID, threat description, asset/system, risk owner, and action owner. Type any part of a phrase and press Enter or click the search button. The results update in place.
 
 ### Filters
 
@@ -144,6 +144,7 @@ These filters sit alongside the search bar:
 - **RAG Status:** Red, Amber, or Green risks only.
 - **Category:** one risk category (Infrastructure, Application, Data, and so on).
 - **Status:** tick one or more statuses (Open, In Progress, Closed, Accepted). None ticked shows all.
+- **Action Owner:** risks assigned to one action owner, or **Unassigned** for risks with nobody named. The list is built from the names already on the register, and the same name typed with different capitals counts as one person. The register shows Risk Owner and Action Owner as separate columns.
 - **Exceeds Appetite:** risks over the risk appetite threshold (Yes), or under it (No).
 - **Service Desk:** risks that have been sent (Sent), risks that have not (Not sent), or risks where every send failed (Failed only). Shown once your administrator turns on Service Desk tickets. To work through older risks that never went to the desk, pick **Not sent** (and later **Failed only**), tick the risks, and click **Send selected to Service Desk**. See below.
 - **Hide closed:** on when the register opens, so you start with the risks still in play. Turn it off to see Closed risks too. While it is on, it hides Closed risks whatever else is picked. Opening a link that asks for Closed by status, with the switch not set, shows them.
@@ -152,7 +153,7 @@ Filters can be combined. They are kept in the page address, so a refresh, the Ba
 
 ### Risk List Columns
 
-Each row shows Risk ID, category, threat, asset, inherent and residual scores, RAG status, owner, due date, status, and the NIST CSF subcategory the risk maps to. Click a Risk ID to open the full record.
+Each row shows Risk ID, category, threat, asset, inherent and residual scores, RAG status, risk owner, action owner, due date, status, and the NIST CSF subcategory the risk maps to. Click a Risk ID to open the full record.
 
 When Service Desk tickets are on, a **Service Desk** column shows where each risk stands: the incident number in green once someone records it, **Sent** in green until then, **Failed** in red when no send went through, or **Not sent**. Hover for the date it went. Click it to jump to the Service Desk card on the risk. The column stays if tickets are later turned off, so the record of what went is not lost.
 
@@ -332,6 +333,8 @@ The form is divided into sections that match the detail view layout. A few that 
 **Last Control Test Date and Test Result:** when controls were last verified and whether they passed. If controls have not been tested, choose "Not Tested." Untested controls do not count: a risk that leans on them shows up on the Control Assurance report, and on the dashboard if it is RED before controls.
 
 **Risk Owner:** pulls from the Risk Owners lookup list. This name must match the owner's Full Name in Skerry (capitalization aside) for two things to work: their notification email, and their right to edit the risk if they are an Operator.
+
+**Action Owner:** the person doing the remediation work, which is not always the risk owner. This one is typed in, not picked from a list, so type the person's Full Name as it appears in Skerry. That match is how the overdue notice finds them. If the field is blank, or the name does not match anyone, the notice goes to the risk owner instead. The register's Action Owner filter is built from what gets typed here, so "J. Smith" and "Jane Smith" show up as two people. Capitalization and stray spaces are ignored.
 
 **NIST CSF Mapping:** three cascading dropdowns: Function → Category → Subcategory. See [Section 10](#10-nist-csf-20-mapping).
 

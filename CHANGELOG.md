@@ -5,6 +5,12 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Register
+- **Action Owner column and filter.** The register shows who owns the
+  remediation action next to the risk owner (now labeled Risk Owner). A new
+  **Action Owner** filter picks one person, or **Unassigned** for risks
+  with no action owner. Search now matches action owner too.
+
 ### Spotlight Ingest
 - **The sync can pull more than 200,000 records.** Page size was fixed at
   400 and the page cap at 500, so a larger tenant stopped at exactly

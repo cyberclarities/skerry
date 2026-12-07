@@ -3,7 +3,7 @@ from datetime import date
 from flask import (Blueprint, render_template, redirect, url_for,
                    request, flash, abort, jsonify, send_file)
 from flask_login import login_required, current_user
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from app.models import (db, AuditLog, Risk, TrendLog, TicketSend, VulnerabilityFinding,
                         NISTCSFReference, LookupItem)
@@ -256,6 +256,23 @@ def desk_states(risk_ids=None):
     return states
 
 
+UNASSIGNED = "__none__"
+
+
+def _action_owner_choices():
+    """Distinct action owners in the register, for the filter dropdown.
+
+    Free text, so the same person can be typed two ways; names are merged
+    case-insensitively and the first spelling seen is the one shown.
+    """
+    seen = {}
+    for (name,) in db.session.query(Risk.action_owner).filter(Risk.action_owner.isnot(None)):
+        name = name.strip()
+        if name and name.lower() not in seen:
+            seen[name.lower()] = name
+    return sorted(seen.values(), key=str.lower)
+
+
 @risks_bp.route("/")
 @login_required
 def list_risks():
@@ -276,6 +293,10 @@ def list_risks():
     else:
         hide_closed = "Closed" not in status_filters
     owner_filter = request.args.get("owner", "").strip()
+    # Action owner is an exact pick from the dropdown, or the sentinel for
+    # risks with nobody assigned. Case and stray spaces are ignored so
+    # "J. Smith" and "j. smith " land together.
+    action_owner_filter = request.args.get("action_owner", "").strip()
     appetite_filter = request.args.get("appetite", "")
     desk_filter = request.args.get("desk", "")
     if desk_filter not in DESK_FILTERS:
@@ -290,6 +311,7 @@ def list_risks():
                 Risk.threat_description.ilike(f"%{q}%"),
                 Risk.asset_system.ilike(f"%{q}%"),
                 Risk.risk_owner.ilike(f"%{q}%"),
+                Risk.action_owner.ilike(f"%{q}%"),
             )
         )
     if cat_filter:
@@ -301,6 +323,12 @@ def list_risks():
         query = query.filter(or_(Risk.status != "Closed", Risk.status.is_(None)))
     if owner_filter:
         query = query.filter(Risk.risk_owner.ilike(f"%{owner_filter}%"))
+    if action_owner_filter == UNASSIGNED:
+        query = query.filter(or_(Risk.action_owner.is_(None), func.trim(Risk.action_owner) == ""))
+    elif action_owner_filter:
+        query = query.filter(
+            func.lower(func.trim(Risk.action_owner)) == action_owner_filter.lower()
+        )
 
     risks = query.order_by(Risk.id.asc()).all()
 
@@ -343,6 +371,9 @@ def list_risks():
         status_filters=status_filters,
         hide_closed=hide_closed,
         owner_filter=owner_filter,
+        action_owner_filter=action_owner_filter,
+        action_owners=_action_owner_choices(),
+        unassigned=UNASSIGNED,
         appetite_filter=appetite_filter,
         desk_filter=desk_filter,
         desk_ticket=ticketing.status(),

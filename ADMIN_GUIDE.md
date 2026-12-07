@@ -455,6 +455,8 @@ Each tab shows active values in display order, with controls to add, edit, remov
 
 **Risk Owners list:** This is how you control who appears in the Risk Owner dropdown. Keep it current with your actual team. The names here must match user display names (case aside) for edit rights and notification email to resolve.
 
+**Action Owner is not a lookup list.** It is free text on the risk form. The register's Action Owner filter builds its dropdown from whatever has been typed, merging names that differ only by capitalization or surrounding spaces. A misspelled name does two things: it shows as a separate person in that dropdown, and the overdue notice for that risk goes to the risk owner, not the person doing the work, because the name cannot be matched to a user (see [Section 7](#7-email-notifications) on recipient resolution). Scan the dropdown now and then; a name you do not recognize is a record to correct. The **Unassigned** choice lists risks with no action owner at all; their overdue notices go to the risk owner as well.
+
 ### 5.2 Database Tab
 
 Two operations available to admins.

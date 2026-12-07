@@ -26,7 +26,7 @@
       <div class="col-md">
         <label class="form-label small mb-1">Search</label>
         <input type="text" name="q" class="form-control form-control-sm"
-               placeholder="Risk ID, threat, asset, owner…" value="{{ q }}">
+               placeholder="Risk ID, threat, asset, owners…" value="{{ q }}">
       </div>
       <div class="col-md">
         <label class="form-label small mb-1">RAG Status</label>
@@ -66,6 +66,16 @@
             <div class="border-top mt-2 pt-1 text-muted">None ticked shows all.</div>
           </div>
         </div>
+      </div>
+      <div class="col-md">
+        <label class="form-label small mb-1">Action Owner</label>
+        <select name="action_owner" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="{{ unassigned }}" {{ "selected" if action_owner_filter == unassigned }}>Unassigned</option>
+          {% for o in action_owners %}
+          <option value="{{ o }}" {{ "selected" if action_owner_filter|lower == o|lower }}>{{ o }}</option>
+          {% endfor %}
+        </select>
       </div>
       <div class="col-md">
         <label class="form-label small mb-1">Exceeds Appetite</label>
