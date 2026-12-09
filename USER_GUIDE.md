@@ -251,9 +251,9 @@ Navigate to **Reports** in the left sidebar. All six reports and the Excel expor
 
 ### One-Page Briefing
 
-A single page for executives and trustees, built live from the register in Smart Brevity order: a headline with the main number, why it matters, four figures with their change from a month ago, the 90-day trend by rating, where risks sit, how we are treating them, how long open Critical and High vulnerabilities have been on our hosts, what needs attention, the top five risks, and up to three next steps. A short glossary at the foot explains RAG, KEV, tested controls, and findings for readers outside security.
+A single page for executives and trustees, built live from the register in Smart Brevity order: a headline with the main number, why it matters, four figures with their change over the reporting window, the trend by rating over the same window, where risks sit, how we are treating them, how long open Critical and High vulnerabilities have been on our hosts, what needs attention, the top five risks, and up to three next steps. A short glossary at the foot explains RAG, KEV, tested controls, and findings for readers outside security.
 
-Every sentence is generated from the figures beside it, so it never claims more than the data shows. The month comparisons appear once the daily snapshot is a month old. Use **Print / Save as PDF** to send it; it fits one Letter page.
+Every sentence is generated from the figures beside it, so it never claims more than the data shows. Pick the reporting window across the top: **30 days**, **3 months**, **6 months** or **12 months**, the same choices as Cairn's leadership report. The window sets how far back the figures are compared and how much history the trend shows; everything else on the page is the register as it stands today. A comparison appears once the daily snapshot is as old as the window, so the 12-month view says nothing about change until the snapshot has a year behind it. The window prints in the top corner, so a PDF says what it covers. Use **Print / Save as PDF** to send it; it fits one Letter page.
 
 ### Overdue Actions
 

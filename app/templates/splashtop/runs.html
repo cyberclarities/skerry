@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Splashtop Sync · Skerry{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('splashtop.index') }}">Splashtop Ingest</a> → Sync history{% endblock %}
+
+{% block content %}
+{% if running %}<meta http-equiv="refresh" content="15">{% endif %}
+<h4 class="mb-3">Splashtop sync</h4>
+
+{% if not configured %}
+<div class="alert alert-warning">
+  <strong>No Splashtop API token is configured.</strong>
+  Create a <em>read-only</em> Web API token in the Splashtop web console
+  (Account Settings → Web API Tokens), as a Team Owner or Team Super Admin, then set
+  <code>SPLASHTOP_API_TOKEN</code> and <code>SPLASHTOP_REGION</code> in <code>.env</code>
+  and restart. See <code>SPLASHTOP_INGEST.md</code>.
+</div>
+{% endif %}
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="row small mb-3">
+    <div class="col-md-2"><span class="text-muted">Region:</span> {{ region }}</div>
+    <div class="col-md-3"><span class="text-muted">Team:</span> {{ team_id }}</div>
+    <div class="col-md-3"><span class="text-muted">Kept:</span> {{ severities or '—' }}{{ ', plus any CISA KEV' if include_kev }}</div>
+    <div class="col-md-4"><span class="text-muted">Scheduled sync:</span>
+      {% if schedule_enabled %}daily at {{ '%02d'|format(schedule_hour) }}:{{ '%02d'|format(schedule_minute) }} server time
+      {% else %}<span class="text-danger">disabled</span>{% endif %}</div>
+  </div>
+  <form method="POST" action="{{ url_for('splashtop.sync') }}" class="d-flex gap-2 justify-content-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="button" id="test-btn" class="btn btn-sm btn-outline-secondary">Test connection</button>
+    <button type="submit" class="btn btn-sm btn-primary" {{ 'disabled' if not configured }}>
+      <i class="bi bi-arrow-repeat"></i> Run sync now</button>
+  </form>
+  <div id="test-result" class="small mt-2"></div>
+</div></div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white py-2"><strong class="small">Sync history</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Started (UTC)</th><th>Trigger</th><th>Status</th><th>Team</th>
+      <th class="text-center">Fetched</th><th class="text-center">New</th><th class="text-center">Updated</th>
+      <th class="text-center">Closed</th><th class="text-center">Reopened</th>
+      <th class="text-center">Below level</th><th class="text-center">Skipped</th>
+      <th class="text-center">Seconds</th><th>By</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td class="small">{{ r.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="small">{{ r.trigger }}</td>
+        <td><span class="badge {{ {'success':'bg-success','partial':'bg-warning text-dark','failed':'bg-danger','running':'bg-secondary'}.get(r.status,'bg-light text-dark') }}">{{ r.status }}</span>
+          {% if r.error_message %}<div class="small {{ 'text-warning-emphasis' if r.status == 'partial' else 'text-danger' }}">{{ r.error_message|truncate(240) }}</div>{% endif %}</td>
+        <td class="small">{{ r.team_id or '—' }}</td>
+        <td class="text-center">{{ r.records_fetched }}</td>
+        <td class="text-center">{{ r.created }}</td>
+        <td class="text-center">{{ r.updated }}</td>
+        <td class="text-center">{{ r.closed }}</td>
+        <td class="text-center">{{ r.reopened }}</td>
+        <td class="text-center">{{ r.below_severity }}</td>
+        <td class="text-center {{ 'text-danger fw-semibold' if r.parse_errors }}">{{ r.parse_errors }}</td>
+        <td class="text-center small">{{ r.duration_seconds or '—' }}</td>
+        <td class="small">{{ r.run_by.name if r.run_by else 'scheduler' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="13" class="text-center text-muted py-3">No sync has run yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white py-2"><strong class="small">Recent elevations</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Date</th><th>Risk</th><th>Scope</th><th class="text-center">CVEs</th>
+      <th class="text-center">Suggested L×I</th><th>By</th></tr></thead>
+    <tbody>
+    {% for e in elevations %}
+      <tr>
+        <td class="small">{{ e.created_at.strftime('%Y-%m-%d') }}</td>
+        <td>{% if e.risk %}<a href="{{ url_for('risks.detail', risk_pk=e.risk_id) }}">{{ e.risk_ref }}</a>
+            {% else %}<span class="text-muted">{{ e.risk_ref }} (deleted)</span>{% endif %}</td>
+        <td class="small">{{ e.scope_label }}</td>
+        <td class="text-center">{{ e.cve_count }}</td>
+        <td class="text-center small">{{ e.suggested_likelihood or '—' }} × {{ e.suggested_impact or '—' }}</td>
+        <td class="small">{{ e.created_by.name if e.created_by else '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-center text-muted py-3">Nothing elevated yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('test-btn')?.addEventListener('click', function () {
+    var out = document.getElementById('test-result');
+    out.className = 'small mt-2'; out.textContent = 'Testing…';
+    fetch('{{ url_for("splashtop.test_connection") }}', {method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token() }}'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { out.className = 'small mt-2 ' + (d.ok ? 'text-success' : 'text-danger'); out.textContent = d.message; })
+      .catch(function (e) { out.className = 'small mt-2 text-danger'; out.textContent = 'Request failed: ' + e; });
+  });
+</script>
+{% endblock %}

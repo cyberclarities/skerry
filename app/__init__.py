@@ -10,6 +10,7 @@ from .models import db, User
 # the same metadata, so db.create_all() below creates them. Additive only --
 # no existing table is altered. See app/models_spotlight.py.
 from . import models_spotlight  # noqa: F401
+from . import models_splashtop  # noqa: F401
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -67,6 +68,7 @@ def create_app(config_class=Config):
     from .routes.export_routes import exports_bp
     from .routes.settings_routes import settings_bp
     from .routes.ingest_routes import ingest_bp
+    from .routes.splashtop_routes import splashtop_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(risks_bp)
@@ -76,6 +78,7 @@ def create_app(config_class=Config):
     app.register_blueprint(exports_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(ingest_bp)
+    app.register_blueprint(splashtop_bp)
 
     # Security headers on every response
     @app.after_request
@@ -138,6 +141,8 @@ def create_app(config_class=Config):
         # Close out any run a restart left marked "running".
         from .spotlight.ingest import mark_interrupted_runs
         mark_interrupted_runs()
+        from .splashtop.ingest import mark_interrupted_runs as mark_splashtop_interrupted
+        mark_splashtop_interrupted()
 
     # Say at startup when mail is half set up, so it shows in the log before
     # anyone presses Send. A blank SMTP setup is the shipped default, not a fault.
@@ -148,7 +153,8 @@ def create_app(config_class=Config):
             "Email is not sending: %s See ADMIN_GUIDE.md section 7.", mail_problem(app.config))
 
     # Background scheduler for email notifications and the Spotlight pull
-    if mail_ok or app.config.get("SPOTLIGHT_SYNC_ENABLED"):
+    if (mail_ok or app.config.get("SPOTLIGHT_SYNC_ENABLED")
+            or app.config.get("SPLASHTOP_SYNC_ENABLED")):
         _start_scheduler(app)
 
     # Template globals
@@ -158,6 +164,10 @@ def create_app(config_class=Config):
         return {
             "oidc_enabled": bool(app.config.get("OIDC_CLIENT_ID")),
             "app_version": __version__,
+            # The Splashtop queue shows in the menu once a token is set, or
+            # once it holds anything, so turning the token off does not hide
+            # CVEs already on risks.
+            "splashtop_enabled": _splashtop_visible(app),
         }
 
     logging.basicConfig(level=logging.INFO)
@@ -175,6 +185,16 @@ def _setup_oidc(app):
         client_kwargs={"scope": "openid email profile"},
     )
     app.extensions["oauth"] = oauth
+
+
+def _splashtop_visible(app):
+    if app.config.get("SPLASHTOP_API_TOKEN"):
+        return True
+    try:
+        from .models_splashtop import SplashtopVulnerability
+        return db.session.query(SplashtopVulnerability.id).first() is not None
+    except Exception:  # noqa: BLE001 -- a menu link is not worth a 500
+        return False
 
 
 def _start_scheduler(app):
@@ -223,6 +243,26 @@ def _start_scheduler(app):
                 "Spotlight sync scheduled daily at %02d:%02d",
                 app.config.get("SPOTLIGHT_SYNC_HOUR", 5),
                 app.config.get("SPOTLIGHT_SYNC_MINUTE", 30),
+            )
+
+        if app.config.get("SPLASHTOP_SYNC_ENABLED"):
+            from .splashtop.ingest import run_sync_job as run_splashtop_job
+            scheduler.add_job(
+                func=run_splashtop_job,
+                args=[app],
+                trigger="cron",
+                hour=int(app.config.get("SPLASHTOP_SYNC_HOUR", 5)),
+                minute=int(app.config.get("SPLASHTOP_SYNC_MINUTE", 45)),
+                id="splashtop_sync",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+                misfire_grace_time=3600,
+            )
+            app.logger.info(
+                "Splashtop sync scheduled daily at %02d:%02d",
+                app.config.get("SPLASHTOP_SYNC_HOUR", 5),
+                app.config.get("SPLASHTOP_SYNC_MINUTE", 45),
             )
 
         if not scheduler.get_jobs():

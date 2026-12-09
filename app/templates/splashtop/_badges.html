@@ -1,0 +1,5 @@
+{% macro kev(row) %}
+  {% if row.in_cisa_kev %}
+    <span class="badge bg-danger" title="Listed in the CISA Known Exploited Vulnerabilities catalog">KEV</span>
+  {% endif %}
+{% endmacro %}

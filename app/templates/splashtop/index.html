@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% import "ingest/_badges.html" as b %}
+{% import "splashtop/_badges.html" as sb %}
+{% block title %}Splashtop Ingest · Skerry{% endblock %}
+{% block breadcrumb %}Splashtop Ingest{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h4 class="mb-0">Splashtop vulnerabilities</h4>
+    <p class="text-muted small mb-0">
+      One row per CVE across the team, as Splashtop AEM reports it. Splashtop gives a
+      count of affected computers, not their names; open the Splashtop console to see which.
+    </p>
+  </div>
+  {% if current_user.is_admin %}
+  <a href="{{ url_for('splashtop.runs') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-repeat"></i> Sync
+  </a>
+  {% endif %}
+</div>
+
+<div class="row g-2 mb-3 small">
+  {% for label, key, cls in [('New','new','text-danger'),('Triaged','triaged','text-warning-emphasis'),
+                             ('KEV in queue','kev','text-danger'),('Elevated','elevated','text-success'),
+                             ('Dismissed','dismissed','text-muted')] %}
+  <div class="col"><div class="card shadow-sm"><div class="card-body py-2 text-center">
+    <div class="fs-5 fw-semibold {{ cls }}">{{ totals[key] }}</div><div class="text-muted">{{ label }}</div>
+  </div></div></div>
+  {% endfor %}
+</div>
+<p class="small text-muted">
+  {% if last_run %}
+    Last sync {{ last_run.started_at.strftime('%Y-%m-%d %H:%M') }} UTC:
+    <span class="{{ 'text-danger' if last_run.status == 'failed' else 'text-warning-emphasis' if last_run.status == 'partial' else '' }}">{{ last_run.status }}</span>.
+  {% else %}
+    No Splashtop sync has run yet.
+  {% endif %}
+</p>
+
+<form method="GET" class="row g-2 align-items-end mb-3 small">
+  <div class="col-md-2">
+    <label class="form-label text-muted mb-1">Queue</label>
+    <select name="state" class="form-select form-select-sm">
+      {% for v, l in [('','New and Triaged'),('new','New'),('triaged','Triaged'),('elevated','Elevated'),('dismissed','Dismissed'),('all','All')] %}
+        <option value="{{ v }}" {{ 'selected' if f.state == v }}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label text-muted mb-1">CVSS level</label>
+    <select name="level" class="form-select form-select-sm">
+      {% for v in ['', 'critical', 'high', 'medium', 'low'] %}
+        <option value="{{ v }}" {{ 'selected' if f.level == v }}>{{ v|capitalize or 'Any' }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label text-muted mb-1">Search CVE or summary</label>
+    <input type="text" name="q" value="{{ f.q }}" class="form-control form-control-sm">
+  </div>
+  <div class="col-md-3">
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="kev" value="1" id="kev" {{ 'checked' if f.kev }}>
+      <label class="form-check-label" for="kev">CISA KEV only</label></div>
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="closed" value="1" id="closed" {{ 'checked' if f.closed }}>
+      <label class="form-check-label" for="closed">Include closed</label></div>
+  </div>
+  <div class="col-md-2 text-md-end"><button class="btn btn-sm btn-primary">Filter</button></div>
+</form>
+
+{% if not rows %}
+  <div class="alert alert-light border">No CVEs match these filters.</div>
+{% else %}
+<form method="POST" action="{{ url_for('splashtop.triage') }}" id="st-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  {% if current_user.is_operator %}
+  <div class="card shadow-sm mb-2"><div class="card-body py-2">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <input type="text" name="reason" class="form-control form-control-sm"
+               placeholder="Reason (required to dismiss; kept with the CVE)">
+      </div>
+      <div class="col-md-7 text-md-end">
+        <span class="small text-muted me-2" id="st-count">0 selected</span>
+        <button type="submit" formaction="{{ url_for('splashtop.elevate') }}" class="btn btn-sm btn-primary st-act" disabled>
+          <i class="bi bi-shield-plus"></i> Elevate to risk</button>
+        <button type="submit" name="action" value="triage" class="btn btn-sm btn-outline-warning st-act" disabled>Triaged</button>
+        <button type="submit" name="action" value="dismiss" class="btn btn-sm btn-outline-secondary st-act" disabled>Dismiss</button>
+        <button type="submit" name="action" value="reopen" class="btn btn-sm btn-outline-secondary st-act" disabled>Back to New</button>
+      </div>
+    </div>
+  </div></div>
+  {% endif %}
+
+  <div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle small">
+      <thead><tr>
+        {% if current_user.is_operator %}<th><input type="checkbox" id="st-all" class="form-check-input"></th>{% endif %}
+        <th>CVE</th><th>CVSS</th><th>Level</th><th class="text-center">Computers</th>
+        <th>Splashtop status</th><th>Deadline</th><th>Published</th><th>Queue</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{{ 'text-muted' if not r.is_open }}">
+          {% if current_user.is_operator %}
+          <td><input type="checkbox" name="vuln_ids" value="{{ r.id }}" class="form-check-input st-box"
+                     {{ 'disabled' if r.elevation_id }}></td>
+          {% endif %}
+          <td><a href="{{ url_for('splashtop.cve_detail', cve_id=r.cve_id) }}">{{ r.cve_id }}</a> {{ sb.kev(r) }}
+            {% if not r.is_open %}<span class="badge bg-light text-dark">closed</span>{% endif %}</td>
+          <td>{{ '%.1f'|format(r.cvss) if r.cvss is not none else '—' }}</td>
+          <td>{{ b.severity(r.cvss_level) }}</td>
+          <td class="text-center">{{ r.computers_count or 0 }}</td>
+          <td>{{ r.remediation_status_label or '—' }}</td>
+          <td>{{ r.remediation_deadline or '—' }}
+            {% if r.remediation_days_remaining is not none and r.remediation_days_remaining < 0 %}
+              <span class="text-danger">({{ -r.remediation_days_remaining }}d over)</span>{% endif %}</td>
+          <td>{{ r.published_on or '—' }}</td>
+          <td>{{ b.state(r.ingest_state) }}
+            {% if r.risk_id %}<a href="{{ url_for('risks.detail', risk_pk=r.risk_id) }}" class="small">risk</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</form>
+
+{% if pages > 1 %}
+<nav class="mt-2 small">
+  {% if page > 1 %}<a href="{{ url_for('splashtop.index', **dict(request.args, page=page-1)) }}">← Previous</a>{% endif %}
+  <span class="mx-2 text-muted">Page {{ page }} of {{ pages }} · {{ total }} CVE(s)</span>
+  {% if page < pages %}<a href="{{ url_for('splashtop.index', **dict(request.args, page=page+1)) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var boxes = document.querySelectorAll('.st-box:not([disabled])');
+    var acts = document.querySelectorAll('.st-act');
+    var count = document.getElementById('st-count');
+    function refresh() {
+      var n = document.querySelectorAll('.st-box:checked').length;
+      if (count) { count.textContent = n + ' selected'; }
+      acts.forEach(function (b) { b.disabled = n === 0; });
+    }
+    boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+    document.getElementById('st-all')?.addEventListener('change', function (e) {
+      boxes.forEach(function (b) { b.checked = e.target.checked; });
+      refresh();
+    });
+  })();
+</script>
+{% endblock %}

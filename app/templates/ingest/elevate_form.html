@@ -3,14 +3,16 @@
 {% block breadcrumb %}
   <a href="{{ url_for('ingest.index') }}">Spotlight Ingest</a> → Elevate to risk
 {% endblock %}
+{#- Shared with the Splashtop queue, which passes form_action, id_field and
+    cancel_url and overrides the score_source and findings_table blocks. -#}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-start mb-3">
   <div>
     <h4 class="mb-1">Elevate to risk <span class="text-muted">{{ next_id }}</span></h4>
     <p class="text-muted small mb-0">
-      {{ findings|length }} finding(s) · {{ proposal.host_names|length }} host(s) ·
-      {{ proposal.cves|length }} CVE(s) · {{ proposal.scope_label }}
+      {% block scope_line %}{{ findings|length }} finding(s) · {{ proposal.host_names|length }} host(s) ·
+      {{ proposal.cves|length }} CVE(s) · {{ proposal.scope_label }}{% endblock %}
     </p>
   </div>
 </div>
@@ -28,18 +30,18 @@
   </div>
   <div class="card-body py-2">
     <pre class="small mb-2" style="white-space:pre-wrap">{{ proposal.suggestion_rationale }}</pre>
-    <p class="small text-muted mb-0">
+    {% block score_source %}<p class="small text-muted mb-0">
       Source: CrowdStrike Falcon Spotlight (ExPRT.AI rating, exploit status, CVSS v3.1
       base score) and Falcon asset metadata. CVSS severity bands follow FIRST CVSS
       v3.1 specification section 5. CISA KEV listing per the CISA Known Exploited
       Vulnerabilities catalog.
-    </p>
+    </p>{% endblock %}
   </div>
 </div>
 
-<form method="POST" action="{{ url_for('ingest.elevate') }}">
+<form method="POST" action="{{ form_action or url_for('ingest.elevate') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% for f in findings %}<input type="hidden" name="finding_ids" value="{{ f.id }}">{% endfor %}
+  {% for f in findings %}<input type="hidden" name="{{ id_field or 'finding_ids' }}" value="{{ f.id }}">{% endfor %}
   <input type="hidden" name="scope_label" value="{{ proposal.scope_label }}">
   <input type="hidden" name="confirm_elevate" value="1">
 
@@ -266,6 +268,7 @@
     </div>
   </div>
 
+  {% block findings_table %}
   <div class="card shadow-sm mb-3">
     <div class="card-header bg-white py-2">
       <strong class="small">Findings that will be copied onto this risk ({{ findings|length }})</strong>
@@ -287,9 +290,10 @@
       </table>
     </div>
   </div>
+  {% endblock %}
 
   <div class="d-flex justify-content-between mb-4">
-    <a href="{{ url_for('ingest.index') }}" class="btn btn-outline-secondary">Cancel</a>
+    <a href="{{ cancel_url or url_for('ingest.index') }}" class="btn btn-outline-secondary">Cancel</a>
     <button type="submit" class="btn btn-primary">
       <i class="bi bi-shield-plus"></i> Create {{ next_id }}
     </button>

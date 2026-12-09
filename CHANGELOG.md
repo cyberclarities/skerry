@@ -5,6 +5,30 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Splashtop Ingest (new)
+- **Pull vulnerabilities from Splashtop AEM.** A second queue, beside
+  Spotlight, fed nightly from Splashtop's team vulnerabilities API. Review,
+  triage, dismiss with a reason, or elevate one or more CVEs to a risk on
+  the same pre-filled form Spotlight uses. Read-only against Splashtop.
+- **One row per CVE, not per host.** Splashtop reports how many computers
+  carry a CVE, not which ones, and the queue says so rather than inventing
+  hosts. Identifying the affected systems happens in the Splashtop console.
+- **Same closure rules as Spotlight.** Zero computers, or absence from a
+  complete pull, closes a CVE. A partial or empty pull closes nothing. A
+  rescore below High is not a patch. Copies on risks flip to Remediated,
+  and back to Open on a reopen, with an audit entry each time.
+- Setup and behavior: `SPLASHTOP_INGEST.md`. New tables only; no existing
+  table changes. Pull the code and restart.
+
+### One-Page Briefing
+- **Reporting window: 30 days, 3, 6 or 12 months.** The same choices as
+  Cairn's leadership report, picked from the buttons across the top. The
+  window sets how far back the four figures and the headline compare, and
+  how much history the trend chart draws. The rest of the page is today's
+  register either way. The window prints in the banner, so a PDF says what
+  it covers. Opens on 30 days; the trend there now covers 30 days, not 90.
+  A comparison stays off until the daily snapshot is as old as the window.
+
 ### Register
 - **Action Owner column and filter.** The register shows who owns the
   remediation action next to the risk owner (now labeled Risk Owner). A new

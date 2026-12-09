@@ -1,0 +1,41 @@
+{% extends "ingest/elevate_form.html" %}
+{% block breadcrumb %}
+  <a href="{{ url_for('splashtop.index') }}">Splashtop Ingest</a> → Elevate to risk
+{% endblock %}
+
+{% block scope_line %}{{ findings|length }} CVE(s) · {{ proposal.scope_label }}{% endblock %}
+
+{% block score_source %}
+<p class="small text-muted mb-0">
+  Source: Splashtop AEM (CVSS score, CISA KEV flag, affected computer count). CVSS
+  severity bands follow FIRST CVSS v3.1 specification section 5. KEV listing per the
+  CISA Known Exploited Vulnerabilities catalog. Splashtop does not say which computers
+  are affected, so host context is yours to add.
+</p>
+{% endblock %}
+
+{% block findings_table %}
+<div class="card shadow-sm mb-3">
+  <div class="card-header bg-white py-2">
+    <strong class="small">CVEs that will be copied onto this risk ({{ findings|length }})</strong>
+  </div>
+  <div class="table-responsive" style="max-height:300px;overflow-y:auto">
+    <table class="table table-sm mb-0 small">
+      <thead><tr><th>CVE</th><th>CVSS</th><th>Level</th><th>KEV</th>
+        <th class="text-center">Computers</th><th>First seen</th></tr></thead>
+      <tbody>
+      {% for r in findings %}
+        <tr>
+          <td>{{ r.cve_id }}</td>
+          <td>{{ '%.1f'|format(r.cvss) if r.cvss is not none else '—' }}</td>
+          <td>{{ r.severity_title or '—' }}</td>
+          <td>{{ 'Yes' if r.in_cisa_kev else '' }}</td>
+          <td class="text-center">{{ r.computers_count or 0 }}</td>
+          <td>{{ r.date_found or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

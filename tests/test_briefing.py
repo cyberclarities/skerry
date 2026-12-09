@@ -201,3 +201,35 @@ def test_vulnerability_aging_bands(app):
 def test_aging_without_spotlight_data(app):
     html = _page(app)
     assert "No open Critical or High findings from Spotlight." in html
+
+
+def test_reporting_window_sets_comparison_and_trend(app):
+    """30 days, 3, 6 or 12 months, as on Cairn's leadership report."""
+    from app.briefing import _months_back
+    from app.models import RegisterSnapshot, db
+    assert _months_back(date(2026, 5, 31), 3) == date(2026, 2, 28)
+    assert _months_back(date(2026, 1, 15), 12) == date(2025, 1, 15)
+    _risk(app, likelihood=5, impact=5)
+    with app.app_context():
+        db.session.add(RegisterSnapshot(snapshot_date=ago(40), active=2, red=2, amber=0, green=0))
+        db.session.add(RegisterSnapshot(snapshot_date=ago(200), active=6, red=5, amber=1, green=0))
+        db.session.commit()
+    c = app.test_client()
+    _login(c)
+
+    def get(q):
+        return c.get(f"/reports/briefing{q}").get_data(as_text=True)
+
+    html = get("?period=6m")
+    assert _text(html, "headline") == "1 of 1 active risk is RED after controls, down from 5 six months ago."
+    assert "Window: last 6 months" in html and "Active risks by rating, last 6 months" in html
+    assert "<span>6 months</span>" in html and "period=12m" in html
+    html = get("?period=3m")       # the 200-day snapshot is older than the window's start
+    assert "down from 5 three months ago" in _text(html, "headline")
+    html = get("?period=12m")      # no snapshot a year old yet: no comparison claimed
+    assert _text(html, "headline") == "1 of 1 active risk is RED after controls."
+    assert "Changes over the last 12 months appear once the daily snapshot" in html
+    assert "from a year ago" not in html
+    html = get("?period=bogus")    # falls back to 30 days
+    assert "down from 2 a month ago" in _text(html, "headline")
+    assert "<span>30 days</span>" in html

@@ -2,14 +2,19 @@
 
 Written for executives and trustees on the same page, in Smart Brevity
 order: a headline with its number, why it matters, four figures with their
-change over 30 days, two charts, how we are treating the risks,
+change over the reporting window, two charts, how we are treating the risks,
 how long open vulnerabilities have been on our hosts, what needs attention, the top risks,
 and what's next.
 
 Every sentence here is generated from the figures beside it, so the page
 never claims more than the data shows: "nothing waiting" appears only when
-nothing is. The 30-day comparisons come from the daily snapshot
+nothing is. The comparisons come from the daily snapshot
 (app/snapshots.py) and are left off until a snapshot that old exists.
+
+The reporting window is 30 days, 3, 6 or 12 months, the same choices as
+Cairn's leadership report. It sets two things: how far back the figures are
+compared, and how much history the trend chart shows. Everything else on
+the page is the register as it stands today.
 
 The charts are inline SVG built here, not drawn by a script in the browser,
 so the page prints to PDF exactly as it looks on screen.
@@ -21,9 +26,16 @@ from flask import current_app
 from app import assurance
 from app.models import RegisterSnapshot, Risk
 
-COMPARE_DAYS = 30
-COMPARE_PHRASE = "a month ago"   # how COMPARE_DAYS reads in a sentence
-TREND_DAYS = 90
+# Reporting windows, in the order the page offers them:
+# (key, button label, months back or None for 30 days, how it reads in a sentence).
+PERIODS = (
+    ("30d", "30 days", None, "a month ago"),
+    ("3m", "3 months", 3, "three months ago"),
+    ("6m", "6 months", 6, "six months ago"),
+    ("12m", "12 months", 12, "a year ago"),
+)
+PERIOD_KEYS = tuple(p[0] for p in PERIODS)
+DEFAULT_PERIOD = "30d"   # what the page showed before the choice existed
 TOP_RISKS = 5
 
 # Colors from the PB-000 template (its theme accents for the ratings). No yellow.
@@ -35,17 +47,31 @@ def _s(n, one="", many="s"):
     return one if n == 1 else many
 
 
-def _delta(now, then, lower_is_better=True):
+def _months_back(today, months):
+    """The same day of the month, `months` earlier; the last day if that month is shorter."""
+    y, m = divmod(today.year * 12 + today.month - 1 - months, 12)
+    m += 1
+    nxt = date(y + (m == 12), m % 12 + 1, 1)
+    return date(y, m, min(today.day, (nxt - timedelta(days=1)).day))
+
+
+def window_start(today, period):
+    """First day of the reporting window."""
+    months = next(p[2] for p in PERIODS if p[0] == period)
+    return today - timedelta(days=30) if months is None else _months_back(today, months)
+
+
+def _delta(now, then, phrase, lower_is_better=True):
     """{'text', 'tone'} for a change since the comparison date, or None."""
     if then is None:
         return None
     diff = now - then
     if diff == 0:
-        return dict(text=f"no change from {COMPARE_PHRASE}", tone="flat")
+        return dict(text=f"no change from {phrase}", tone="flat")
     arrow = "▲" if diff > 0 else "▼"
     good = (diff < 0) if lower_is_better is True else (diff > 0) if lower_is_better is False else None
     tone = "flat" if good is None else ("good" if good else "bad")
-    return dict(text=f"{arrow} {abs(diff)} from {COMPARE_PHRASE}", tone=tone)
+    return dict(text=f"{arrow} {abs(diff)} from {phrase}", tone=tone)
 
 
 # ── Charts as SVG geometry ───────────────────────────────────────────────
@@ -60,6 +86,7 @@ def _trend(snapshots, width=330, height=82, pad_l=24, pad_b=16, pad_t=6, pad_r=6
     plot_w, plot_h = width - pad_l - pad_r, height - pad_t - pad_b
     x = lambda i: pad_l + plot_w * i / (n - 1)        # noqa: E731
     y = lambda v: pad_t + plot_h * (1 - v / top)      # noqa: E731
+    fmt = "%b %d, %Y" if (snapshots[-1].snapshot_date - snapshots[0].snapshot_date).days > 180 else "%b %d"
     lines = [dict(color=RAG_COLORS[k], label=k,
                   points=" ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(vals)),
                   last=vals[-1], last_y=y(vals[-1]))
@@ -67,8 +94,8 @@ def _trend(snapshots, width=330, height=82, pad_l=24, pad_b=16, pad_t=6, pad_r=6
     grid = [dict(y=y(v), label=v) for v in (0, top // 2, top)]
     return dict(width=width, height=height, lines=lines, grid=grid,
                 x0=pad_l, x1=width - pad_r, y_base=height - pad_b,
-                first=snapshots[0].snapshot_date.strftime("%b %d"),
-                last=snapshots[-1].snapshot_date.strftime("%b %d"))
+                first=snapshots[0].snapshot_date.strftime(fmt),
+                last=snapshots[-1].snapshot_date.strftime(fmt))
 
 
 def _heatmap(active, red_t, amber_t, cell=16, gap=2):
@@ -181,8 +208,12 @@ def _vuln_aging(today, width=250, height=64):
 
 
 # ── The page ─────────────────────────────────────────────────────────────
-def build_briefing():
+def build_briefing(period=DEFAULT_PERIOD):
     today = date.today()
+    if period not in PERIOD_KEYS:
+        period = DEFAULT_PERIOD
+    _key, period_name, _months, phrase = next(p for p in PERIODS if p[0] == period)
+    start = window_start(today, period)
     red_t = current_app.config.get("RAG_RED_THRESHOLD", 15)
     amber_t = current_app.config.get("RAG_AMBER_THRESHOLD", 9)
 
@@ -201,10 +232,10 @@ def build_briefing():
     waiting = sum(n for _l, n in tiles)
 
     snapshots = (RegisterSnapshot.query
-                 .filter(RegisterSnapshot.snapshot_date >= today - timedelta(days=TREND_DAYS))
+                 .filter(RegisterSnapshot.snapshot_date >= start)
                  .order_by(RegisterSnapshot.snapshot_date).all())
     base = (RegisterSnapshot.query
-            .filter(RegisterSnapshot.snapshot_date <= today - timedelta(days=COMPARE_DAYS))
+            .filter(RegisterSnapshot.snapshot_date <= start)
             .order_by(RegisterSnapshot.snapshot_date.desc()).first())
     first = RegisterSnapshot.query.order_by(RegisterSnapshot.snapshot_date).first()
     base_waiting = (sum((getattr(base, k) or 0) for k in
@@ -214,7 +245,7 @@ def build_briefing():
     # ── Headline and why it matters ──
     headline = f"{red} of {len(active)} active risk{_s(len(active))} {_s(red, 'is', 'are')} RED after controls"
     if base is not None and base.red is not None and base.red != red:
-        headline += f", {'down' if red < base.red else 'up'} from {base.red} {COMPARE_PHRASE}"
+        headline += f", {'down' if red < base.red else 'up'} from {base.red} {phrase}"
     headline += "."
 
     unproven_all = att["unproven_controls"]
@@ -268,17 +299,17 @@ def build_briefing():
 
     kpis = [
         dict(label="Active risks", value=len(active),
-             delta=_delta(len(active), base.active if base else None, lower_is_better=None),
+             delta=_delta(len(active), base.active if base else None, phrase, lower_is_better=None),
              note=f"{len(risks) - len(active)} closed, not counted"),
         dict(label="RED after controls", value=red, tone="bad" if red else "good",
-             delta=_delta(red, base.red if base else None),
+             delta=_delta(red, base.red if base else None, phrase),
              note=f"{amber} AMBER · {green} GREEN"),
         dict(label="Need action", value=waiting, tone="bad" if waiting else "good",
-             delta=_delta(waiting, base_waiting),
+             delta=_delta(waiting, base_waiting, phrase),
              note="See Needs attention"),
         dict(label="KEV past CISA due", value=att["kev_past_due"],
              tone="bad" if att["kev_past_due"] else "good",
-             delta=_delta(att["kev_past_due"], base.kev_past_due if base else None),
+             delta=_delta(att["kev_past_due"], base.kev_past_due if base else None, phrase),
              note="Known-exploited, still open"),
     ]
 
@@ -300,9 +331,11 @@ def build_briefing():
         aging=_vuln_aging(today),
         elevate_after=ELEVATE_AFTER_DAYS,
         rag_colors=RAG_COLORS,
-        compare_days=COMPARE_DAYS,
-        compare_phrase=COMPARE_PHRASE,
-        trend_days=TREND_DAYS,
+        periods=[(p[0], p[1]) for p in PERIODS],
+        period=period,
+        period_name=period_name,
+        period_start=start,
+        compare_phrase=phrase,
         red_t=red_t,
         amber_t=amber_t,
     )

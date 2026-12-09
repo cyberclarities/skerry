@@ -95,6 +95,33 @@ class Config:
     SPOTLIGHT_SYNC_HOUR = int(os.environ.get("SPOTLIGHT_SYNC_HOUR", 5))
     SPOTLIGHT_SYNC_MINUTE = int(os.environ.get("SPOTLIGHT_SYNC_MINUTE", 30))
 
+    # -- Splashtop AEM vulnerability ingest ----------------------------------
+    # A read-only Web API token, created by a Team Owner or Team Super Admin
+    # (Splashtop console: Account Settings > Web API Tokens). Nothing in this
+    # integration writes back to Splashtop. See SPLASHTOP_INGEST.md.
+    SPLASHTOP_API_TOKEN = os.environ.get("SPLASHTOP_API_TOKEN", "")
+    # us | eu | oc -- the console the token came from. The wrong one is a 401.
+    SPLASHTOP_REGION = os.environ.get("SPLASHTOP_REGION", "us")
+    SPLASHTOP_BASE_URL = os.environ.get("SPLASHTOP_BASE_URL", "")  # overrides region
+    # Blank reads the team from the token. Pin it once Test connection shows it.
+    SPLASHTOP_TEAM_ID = os.environ.get("SPLASHTOP_TEAM_ID", "")
+    SPLASHTOP_HTTP_TIMEOUT = int(os.environ.get("SPLASHTOP_HTTP_TIMEOUT", 60))
+    # CVEs per request (API range 20-500) and the most requests per sync.
+    SPLASHTOP_PAGE_SIZE = int(os.environ.get("SPLASHTOP_PAGE_SIZE", 500))
+    SPLASHTOP_MAX_PAGES = int(os.environ.get("SPLASHTOP_MAX_PAGES", 200))
+    # CVSS levels that create a queue row. Everything is still pulled, so a
+    # CVE rescored below the line is not mistaken for patched.
+    SPLASHTOP_SEVERITIES = tuple(
+        s.strip().upper()
+        for s in os.environ.get("SPLASHTOP_SEVERITIES", "CRITICAL,HIGH").split(",")
+        if s.strip()
+    )
+    # Queue a CISA KEV CVE whatever its CVSS level.
+    SPLASHTOP_INCLUDE_KEV = _flag("SPLASHTOP_INCLUDE_KEV", "true")
+    SPLASHTOP_SYNC_ENABLED = _flag("SPLASHTOP_SYNC_ENABLED", "false")
+    SPLASHTOP_SYNC_HOUR = int(os.environ.get("SPLASHTOP_SYNC_HOUR", 5))
+    SPLASHTOP_SYNC_MINUTE = int(os.environ.get("SPLASHTOP_SYNC_MINUTE", 45))
+
     # SMTP
     SMTP_HOST = os.environ.get("SMTP_HOST", "")
     SMTP_PORT = int(os.environ.get("SMTP_PORT", 587))

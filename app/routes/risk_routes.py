@@ -712,11 +712,17 @@ def delete_vulnerability(risk_pk, vuln_pk):
     released = release_findings(
         SpotlightFinding.query.filter(SpotlightFinding.vuln_finding_id == finding.id),
         risk.risk_id)
+    from app.models_splashtop import SplashtopVulnerability
+    from app.splashtop.elevate import release as release_splashtop
+    released += release_splashtop(
+        SplashtopVulnerability.query.filter(
+            SplashtopVulnerability.vuln_finding_id == finding.id),
+        risk.risk_id)
     db.session.delete(finding)
     log_audit(risk, current_user, "updated", {"vulnerability_finding": (cve or "removed", None)})
     db.session.commit()
     flash("Vulnerability finding removed."
-          + (" Its Spotlight finding is back in the ingest queue as New." if released else ""),
+          + (" Its finding is back in the ingest queue as New." if released else ""),
           "success")
     return redirect(url_for("risks.detail", risk_pk=risk.id))
 
@@ -935,6 +941,16 @@ def _retire_history(risk: Risk):
         db.or_(SpotlightFinding.risk_id == risk.id,
                SpotlightFinding.vuln_finding_id.in_(vuln_ids or [-1])))
     release_findings(staged, risk.risk_id)
+
+    # Same for Splashtop.
+    from app.models_splashtop import SplashtopElevation, SplashtopVulnerability
+    from app.splashtop.elevate import release as release_splashtop
+    SplashtopElevation.query.filter_by(risk_id=risk.id).update(
+        {"risk_id": None}, synchronize_session=False)
+    release_splashtop(SplashtopVulnerability.query.filter(
+        db.or_(SplashtopVulnerability.risk_id == risk.id,
+               SplashtopVulnerability.vuln_finding_id.in_(vuln_ids or [-1]))),
+        risk.risk_id)
 
 
 def _snapshot(risk: Risk) -> dict:

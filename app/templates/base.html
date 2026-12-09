@@ -187,6 +187,11 @@
     <a href="{{ url_for('ingest.index') }}" class="{{ 'active' if request.blueprint == 'ingest' }}">
       <i class="bi bi-radar"></i> Spotlight Ingest
     </a>
+    {% if splashtop_enabled %}
+    <a href="{{ url_for('splashtop.index') }}" class="{{ 'active' if request.blueprint == 'splashtop' and request.endpoint != 'splashtop.runs' }}">
+      <i class="bi bi-pc-display"></i> Splashtop Ingest
+    </a>
+    {% endif %}
 
     {% set in_reports = request.blueprint in ('reports', 'exports') %}
     <details class="nav-group" id="nav-reports" data-keep-open="{{ 'yes' if in_reports else 'no' }}" open>
@@ -215,7 +220,7 @@
     </details>
 
     {% if current_user.is_admin %}
-    {% set in_admin = request.blueprint in ('users', 'settings') or request.endpoint == 'ingest.runs' %}
+    {% set in_admin = request.blueprint in ('users', 'settings') or request.endpoint in ('ingest.runs', 'splashtop.runs') %}
     <details class="nav-group" id="nav-admin" data-keep-open="{{ 'yes' if in_admin else 'no' }}" open>
       <summary class="nav-section">Admin <i class="bi bi-chevron-right chev"></i></summary>
       <a href="{{ url_for('users.manage') }}" class="{{ 'active' if request.blueprint == 'users' }}">
@@ -229,6 +234,9 @@
       </a>
       <a href="{{ url_for('ingest.runs') }}" class="{{ 'active' if request.endpoint == 'ingest.runs' }}">
         <i class="bi bi-arrow-repeat"></i> Spotlight Sync
+      </a>
+      <a href="{{ url_for('splashtop.runs') }}" class="{{ 'active' if request.endpoint == 'splashtop.runs' }}">
+        <i class="bi bi-arrow-repeat"></i> Splashtop Sync
       </a>
     </details>
     {% endif %}

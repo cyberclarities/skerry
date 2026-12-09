@@ -511,8 +511,12 @@ def _product_label(staged):
     return product[:255]
 
 
-def _apply_form(risk, form, proposal):
-    """Map the elevation form onto a Risk. Operator input wins; proposal fills gaps."""
+def _apply_form(risk, form, proposal, source="CrowdStrike Spotlight"):
+    """Map the elevation form onto a Risk. Operator input wins; proposal fills gaps.
+
+    `source` names the ingest in the provenance note. The Splashtop ingest
+    shares this mapping, so both write risks the same way.
+    """
 
     def text(key, fallback=None):
         value = (form.get(key) or "").strip()
@@ -567,7 +571,7 @@ def _apply_form(risk, form, proposal):
 
     note = text("notes_history")
     provenance = (
-        f"Elevated from CrowdStrike Spotlight ingest on "
+        f"Elevated from {source} ingest on "
         f"{date.today().isoformat()}. Suggested likelihood "
         f"{proposal['suggested_likelihood']} / impact "
         f"{proposal['suggested_impact']}; rationale:\n"

@@ -138,9 +138,13 @@ def controls():
 @login_required
 def briefing():
     """The one-page Cyber Risk Briefing, live from the register. Prints on
-    one Letter page; see app/briefing.py."""
+    one Letter page; see app/briefing.py.
+
+    ?period= takes 30d, 3m, 6m or 12m, the same windows as Cairn's leadership
+    report. Anything else falls back to 30 days."""
     from app.briefing import build_briefing
-    return render_template("reports/briefing.html", b=build_briefing())
+    return render_template("reports/briefing.html",
+                           b=build_briefing(request.args.get("period", "")))
 
 
 @reports_bp.route("/reviews")
