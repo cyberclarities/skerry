@@ -168,6 +168,11 @@ def create_app(config_class=Config):
             # once it holds anything, so turning the token off does not hide
             # CVEs already on risks.
             "splashtop_enabled": _splashtop_visible(app),
+            # Admin sync links show only when the integration has credentials.
+            # A sync page with no key behind it is a button that can only fail.
+            "spotlight_configured": bool(app.config.get("FALCON_CLIENT_ID")
+                                         and app.config.get("FALCON_CLIENT_SECRET")),
+            "splashtop_configured": bool(app.config.get("SPLASHTOP_API_TOKEN")),
         }
 
     logging.basicConfig(level=logging.INFO)

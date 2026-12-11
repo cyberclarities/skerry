@@ -232,12 +232,16 @@
       <a href="{{ url_for('settings.email_settings') }}" class="{{ 'active' if request.endpoint == 'settings.email_settings' }}">
         <i class="bi bi-envelope"></i> Email Settings
       </a>
+      {% if spotlight_configured %}
       <a href="{{ url_for('ingest.runs') }}" class="{{ 'active' if request.endpoint == 'ingest.runs' }}">
         <i class="bi bi-arrow-repeat"></i> Spotlight Sync
       </a>
+      {% endif %}
+      {% if splashtop_configured %}
       <a href="{{ url_for('splashtop.runs') }}" class="{{ 'active' if request.endpoint == 'splashtop.runs' }}">
         <i class="bi bi-arrow-repeat"></i> Splashtop Sync
       </a>
+      {% endif %}
     </details>
     {% endif %}
   </nav>
