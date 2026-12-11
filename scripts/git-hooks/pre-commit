@@ -1,0 +1,25 @@
+#!/bin/sh
+# Rebuild the SPDX SBOM (manifest/sbom.spdx.json) and commit it with the
+# change. The file is rewritten only when the dependencies change.
+#
+# Turn on once per clone:   git config core.hooksPath scripts/git-hooks
+# Skip for one commit:      git commit --no-verify
+#
+# A failed build blocks the commit on purpose: it means a dependency has no
+# license recorded in scripts/build_spdx_sbom.py, or the lock, Dockerfile or
+# templates disagree with what the script expects. Fix that, then commit.
+
+root="$(git rev-parse --show-toplevel)" || exit 1
+cd "$root" || exit 1
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "pre-commit: python3 not found; SBOM not rebuilt. Commit with --no-verify to skip." >&2
+    exit 1
+fi
+
+if ! python3 scripts/build_spdx_sbom.py; then
+    echo "pre-commit: SBOM build failed; commit stopped. See the message above." >&2
+    exit 1
+fi
+
+git add manifest/sbom.spdx.json

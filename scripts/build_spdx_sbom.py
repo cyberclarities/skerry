@@ -16,8 +16,17 @@ NOASSERTION because no independent license review was done.
 Alpine package versions resolve at build time and are not known from source.
 For exact versions, run syft against the built image (see SBOM.md section 9).
 
+The output is only rewritten when its content changes. The creation time
+and document namespace are new on every build, so they are ignored when
+comparing; a commit that touches no dependency leaves the file alone.
+
+The pre-commit hook in scripts/git-hooks/ runs this on every commit and
+stages the result. Turn it on once per clone:
+
+    git config core.hooksPath scripts/git-hooks
+
 Usage:
-    python3 scripts/build_spdx_sbom.py            # writes sbom.spdx.json
+    python3 scripts/build_spdx_sbom.py            # writes manifest/sbom.spdx.json
     python3 scripts/build_spdx_sbom.py -o out.json
 """
 
@@ -133,7 +142,7 @@ def read_direct() -> set[str]:
     for line in (ROOT / "requirements.txt").read_text().splitlines():
         line = line.split("#", 1)[0].strip()
         if line:
-            out.add(norm(re.split(r"[=<>!~\[;]", line, 1)[0]))
+            out.add(norm(re.split(r"[=<>!~\[;]", line, maxsplit=1)[0]))
     return out
 
 
@@ -268,7 +277,7 @@ def build() -> dict:
     for name, info in lock.items():
         if name not in py_ids:
             continue
-        for parent in info["via"]:
+        for parent in sorted(info["via"]):
             if parent == "-r":
                 continue
             if parent in py_ids:
@@ -412,12 +421,32 @@ def build() -> dict:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("-o", "--output", default=str(ROOT / "sbom.spdx.json"))
+    ap.add_argument("-o", "--output", default=str(ROOT / "manifest" / "sbom.spdx.json"))
     args = ap.parse_args()
+    out = Path(args.output)
     doc = build()
-    Path(args.output).write_text(json.dumps(doc, indent=2) + "\n")
-    n = len(doc["packages"])
-    print(f"Wrote {args.output}: {n} packages, {len(doc['relationships'])} relationships")
+    summary = f"{len(doc['packages'])} packages, {len(doc['relationships'])} relationships"
+    if out.is_file():
+        try:
+            old = json.loads(out.read_text())
+        except ValueError:
+            old = None
+        if old is not None and _comparable(old) == _comparable(doc):
+            print(f"Unchanged {out}: {summary}")
+            return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=2) + "\n")
+    print(f"Wrote {out}: {summary}")
+
+
+def _comparable(doc: dict) -> dict:
+    """The document minus what differs on every build."""
+    doc = dict(doc)
+    doc.pop("documentNamespace", None)
+    info = dict(doc.get("creationInfo") or {})
+    info.pop("created", None)
+    doc["creationInfo"] = info
+    return doc
 
 
 if __name__ == "__main__":

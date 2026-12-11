@@ -318,6 +318,12 @@ and are invisible to container image scanners. Track them separately.
 | 2026-11-24 | Skerry's own license changed from MIT to PolyForm-Noncommercial-1.0.0, with commercial use under a separate paid license (`COMMERCIAL.md`). No dependency change. |
 ---
 
+*A machine-readable SPDX 2.3 JSON version of this document is kept at
+`manifest/sbom.spdx.json`, built by `scripts/build_spdx_sbom.py`. The
+pre-commit hook in `scripts/git-hooks/` rebuilds it on every commit and
+stages it when the dependencies changed. Turn the hook on once per clone
+with `git config core.hooksPath scripts/git-hooks`.*
+
 *Regenerate after any change to `requirements.txt`, `requirements.lock`, the image tags,
 or the CDN tags. Section 4 comes from `requirements.lock`; sections 2 and 5 resolve at
 build time within the pinned Alpine branch.*
