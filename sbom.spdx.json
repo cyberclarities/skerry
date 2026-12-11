@@ -1,0 +1,1575 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "skerry-1.11.2",
+  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-784b1098-5bc4-4e00-9cae-5a6ec684600d",
+  "creationInfo": {
+    "created": "2026-12-11T18:23:23Z",
+    "creators": [
+      "Organization: CyberClarities",
+      "Tool: skerry-build_spdx_sbom"
+    ],
+    "licenseListVersion": "3.25"
+  },
+  "comment": "Generated from the source tree by scripts/build_spdx_sbom.py. Python packages come from requirements.lock. Alpine package versions resolve at build time and are not asserted; generate an image-level SBOM with syft for those. licenseConcluded is NOASSERTION for third-party packages: declared licenses are the distributions' own metadata, not a legal review. Not installed in the image, so not listed: tzdata 2026.6 (marker: sys_platform == 'win32').",
+  "documentDescribes": [
+    "SPDXRef-Package-skerry"
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-US-Government-Work",
+      "name": "U.S. Government Work (public domain in the United States)",
+      "extractedText": "Works of the U.S. Federal Government are not subject to copyright protection in the United States (17 U.S.C. 105)."
+    }
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-skerry",
+      "name": "skerry",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "Organization: CyberClarities",
+      "licenseConcluded": "PolyForm-Noncommercial-1.0.0",
+      "licenseDeclared": "PolyForm-Noncommercial-1.0.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.11.2",
+      "primaryPackagePurpose": "APPLICATION",
+      "comment": "Flask risk register. Commercial use under a separate license (COMMERCIAL.md)."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-apscheduler",
+      "name": "APScheduler",
+      "downloadLocation": "https://pypi.org/project/apscheduler/3.11.3/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.11.3",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/apscheduler@3.11.3"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-authlib",
+      "name": "Authlib",
+      "downloadLocation": "https://pypi.org/project/authlib/1.9.5/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.9.5",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/authlib@1.9.5"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-blinker",
+      "name": "blinker",
+      "downloadLocation": "https://pypi.org/project/blinker/1.9.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.9.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/blinker@1.9.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-certifi",
+      "name": "certifi",
+      "downloadLocation": "https://pypi.org/project/certifi/2026.10.23/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2026.10.23",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/certifi@2026.10.23"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-cffi",
+      "name": "cffi",
+      "downloadLocation": "https://pypi.org/project/cffi/2.1.1/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT-0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.1.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/cffi@2.1.1"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 100 sha256 distribution hashes; installed with pip --require-hashes. Environment marker: platform_python_implementation != 'PyPy'."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-charset-normalizer",
+      "name": "charset-normalizer",
+      "downloadLocation": "https://pypi.org/project/charset-normalizer/3.5.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.5.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/charset-normalizer@3.5.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 172 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-click",
+      "name": "click",
+      "downloadLocation": "https://pypi.org/project/click/8.5.1/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "8.5.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/click@8.5.1"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-cryptography",
+      "name": "cryptography",
+      "downloadLocation": "https://pypi.org/project/cryptography/50.0.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 OR BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "50.0.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/cryptography@50.0.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 59 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-deprecated",
+      "name": "Deprecated",
+      "downloadLocation": "https://pypi.org/project/deprecated/3.0.1/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.0.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/deprecated@3.0.1"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-dnspython",
+      "name": "dnspython",
+      "downloadLocation": "https://pypi.org/project/dnspython/2.9.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.9.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/dnspython@2.9.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-docxtpl",
+      "name": "docxtpl",
+      "downloadLocation": "https://pypi.org/project/docxtpl/0.20.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LGPL-2.1-only",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "0.20.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/docxtpl@0.20.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-email-validator",
+      "name": "email-validator",
+      "downloadLocation": "https://pypi.org/project/email-validator/2.3.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Unlicense",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.3.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/email-validator@2.3.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-et-xmlfile",
+      "name": "et-xmlfile",
+      "downloadLocation": "https://pypi.org/project/et-xmlfile/2.0.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.0.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/et-xmlfile@2.0.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-flask",
+      "name": "Flask",
+      "downloadLocation": "https://pypi.org/project/flask/3.1.3/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.3",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/flask@3.1.3"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-flask-limiter",
+      "name": "Flask-Limiter",
+      "downloadLocation": "https://pypi.org/project/flask-limiter/4.1.1/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.1.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/flask-limiter@4.1.1"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-flask-login",
+      "name": "Flask-Login",
+      "downloadLocation": "https://pypi.org/project/flask-login/0.6.3/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "0.6.3",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/flask-login@0.6.3"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-flask-sqlalchemy",
+      "name": "Flask-SQLAlchemy",
+      "downloadLocation": "https://pypi.org/project/flask-sqlalchemy/3.1.1/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/flask-sqlalchemy@3.1.1"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-flask-wtf",
+      "name": "Flask-WTF",
+      "downloadLocation": "https://pypi.org/project/flask-wtf/1.3.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.3.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/flask-wtf@1.3.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-greenlet",
+      "name": "greenlet",
+      "downloadLocation": "https://pypi.org/project/greenlet/3.5.6/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT AND PSF-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.5.6",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/greenlet@3.5.6"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 79 sha256 distribution hashes; installed with pip --require-hashes. Environment marker: platform_machine == 'AMD64' or platform_machine == 'WIN32' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'ppc64le' or platform_machine == 'win32' or platform_machine == 'x86_64'."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-gunicorn",
+      "name": "gunicorn",
+      "downloadLocation": "https://pypi.org/project/gunicorn/26.2.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "26.2.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/gunicorn@26.2.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-idna",
+      "name": "idna",
+      "downloadLocation": "https://pypi.org/project/idna/3.20/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.20",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/idna@3.20"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-itsdangerous",
+      "name": "itsdangerous",
+      "downloadLocation": "https://pypi.org/project/itsdangerous/2.2.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.2.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/itsdangerous@2.2.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-jinja2",
+      "name": "Jinja2",
+      "downloadLocation": "https://pypi.org/project/jinja2/3.1.6/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.6",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/jinja2@3.1.6"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-joserfc",
+      "name": "joserfc",
+      "downloadLocation": "https://pypi.org/project/joserfc/1.8.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.8.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/joserfc@1.8.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-limits",
+      "name": "limits",
+      "downloadLocation": "https://pypi.org/project/limits/5.8.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "5.8.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/limits@5.8.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-lxml",
+      "name": "lxml",
+      "downloadLocation": "https://pypi.org/project/lxml/6.1.3/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "6.1.3",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/lxml@6.1.3"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 176 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-markupsafe",
+      "name": "MarkupSafe",
+      "downloadLocation": "https://pypi.org/project/markupsafe/3.0.4/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.0.4",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/markupsafe@3.0.4"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 151 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-openpyxl",
+      "name": "openpyxl",
+      "downloadLocation": "https://pypi.org/project/openpyxl/3.1.5/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.5",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/openpyxl@3.1.5"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-ordered-set",
+      "name": "ordered-set",
+      "downloadLocation": "https://pypi.org/project/ordered-set/4.1.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.1.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/ordered-set@4.1.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-packaging",
+      "name": "packaging",
+      "downloadLocation": "https://pypi.org/project/packaging/26.3/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 OR BSD-2-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "26.3",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/packaging@26.3"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-pycparser",
+      "name": "pycparser",
+      "downloadLocation": "https://pypi.org/project/pycparser/3.12/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.12",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pycparser@3.12"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes. Environment marker: implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-python-docx",
+      "name": "python-docx",
+      "downloadLocation": "https://pypi.org/project/python-docx/1.2.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.2.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/python-docx@1.2.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-python-dotenv",
+      "name": "python-dotenv",
+      "downloadLocation": "https://pypi.org/project/python-dotenv/1.2.4/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.2.4",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/python-dotenv@1.2.4"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-requests",
+      "name": "requests",
+      "downloadLocation": "https://pypi.org/project/requests/2.34.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.34.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/requests@2.34.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-sqlalchemy",
+      "name": "SQLAlchemy",
+      "downloadLocation": "https://pypi.org/project/sqlalchemy/2.0.57/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.0.57",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/sqlalchemy@2.0.57"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 58 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-typing-extensions",
+      "name": "typing-extensions",
+      "downloadLocation": "https://pypi.org/project/typing-extensions/4.16.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.16.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/typing-extensions@4.16.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-tzlocal",
+      "name": "tzlocal",
+      "downloadLocation": "https://pypi.org/project/tzlocal/5.4.5/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "5.4.5",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/tzlocal@5.4.5"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-urllib3",
+      "name": "urllib3",
+      "downloadLocation": "https://pypi.org/project/urllib3/2.8.0/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.8.0",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/urllib3@2.8.0"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-werkzeug",
+      "name": "Werkzeug",
+      "downloadLocation": "https://pypi.org/project/werkzeug/3.1.9/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.9",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/werkzeug@3.1.9"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-wrapt",
+      "name": "wrapt",
+      "downloadLocation": "https://pypi.org/project/wrapt/2.5.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-2-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.5.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/wrapt@2.5.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 101 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-PyPI-wtforms",
+      "name": "WTForms",
+      "downloadLocation": "https://pypi.org/project/wtforms/3.3.2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.3.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/wtforms@3.3.2"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
+      "SPDXID": "SPDXRef-Container-python-3.12-alpine3.24",
+      "name": "python",
+      "downloadLocation": "https://hub.docker.com/_/python",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Docker Official Images",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.12-alpine3.24",
+      "primaryPackagePurpose": "CONTAINER",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:docker/library/python@3.12-alpine3.24"
+        }
+      ],
+      "comment": "Base image of the web container. Tag pins the minor release and moves on patch rebuilds; pin by digest for a reproducible image."
+    },
+    {
+      "SPDXID": "SPDXRef-Container-caddy-2.11-alpine",
+      "name": "caddy",
+      "downloadLocation": "https://hub.docker.com/_/caddy",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.11-alpine",
+      "primaryPackagePurpose": "CONTAINER",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:docker/library/caddy@2.11-alpine"
+        }
+      ],
+      "comment": "Sidecar container from docker-compose.yml (reverse proxy). Not part of the web image."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-musl",
+      "name": "musl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "OPERATING-SYSTEM",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/musl?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Alpine 3.24 base package; version resolves at build time. Run 'apk info -v' in the container for the exact version."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-busybox",
+      "name": "busybox",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "GPL-2.0-only",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "OPERATING-SYSTEM",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/busybox?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Alpine 3.24 base package; version resolves at build time. Run 'apk info -v' in the container for the exact version."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-openssl",
+      "name": "openssl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "OPERATING-SYSTEM",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/openssl?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Alpine 3.24 base package; version resolves at build time. Run 'apk info -v' in the container for the exact version."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-libffi",
+      "name": "libffi",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/libffi?distro=alpine-3.24"
+        }
+      ],
+      "comment": "apk add in Dockerfile: FFI runtime for cffi / cryptography (Authlib OIDC). Version resolves at build time."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-curl",
+      "name": "curl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "curl",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/curl?distro=alpine-3.24"
+        }
+      ],
+      "comment": "apk add in Dockerfile: docker-compose healthcheck probe. Version resolves at build time."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-su-exec",
+      "name": "su-exec",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/su-exec?distro=alpine-3.24"
+        }
+      ],
+      "comment": "apk add in Dockerfile: entrypoint drops from root to the app user. Version resolves at build time."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-gcc",
+      "name": "gcc",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "APPLICATION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/gcc?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Build-time only: C compiler; removed after pip install. Not present in the final image."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-musl-dev",
+      "name": "musl-dev",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "APPLICATION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/musl-dev?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Build-time only: C headers; removed after pip install. Not present in the final image."
+    },
+    {
+      "SPDXID": "SPDXRef-APK-libffi-dev",
+      "name": "libffi-dev",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "APPLICATION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:apk/alpine/libffi-dev?distro=alpine-3.24"
+        }
+      ],
+      "comment": "Build-time only: FFI headers; removed after pip install. Not present in the final image."
+    },
+    {
+      "SPDXID": "SPDXRef-npm-bootstrap",
+      "name": "Bootstrap",
+      "downloadLocation": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.8.tgz",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "5.3.8",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/bootstrap@5.3.8"
+        }
+      ],
+      "comment": "Loaded in the browser from jsDelivr; not in the container image, so image scanners do not see it. SRI: https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB; https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+    },
+    {
+      "SPDXID": "SPDXRef-npm-bootstrap-icons",
+      "name": "Bootstrap Icons",
+      "downloadLocation": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.13.2",
+      "primaryPackagePurpose": "LIBRARY",
+      "checksums": [
+        {
+          "algorithm": "SHA384",
+          "checksumValue": "9d63772aa69a55c6c4b028cb495fb68cc8e1eb6227cbffa6377b2b33c4d978cf0de9a8fb783979c30620823009e3fb09"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/bootstrap-icons@1.13.2"
+        }
+      ],
+      "comment": "Loaded in the browser from jsDelivr; not in the container image, so image scanners do not see it. SRI: https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css sha384-nWN3KqaaVcbEsCjLSV+2jMjh62Iny/+mN3srM8TZeM8N6aj7eDl5wwYggjAJ4/sJ"
+    },
+    {
+      "SPDXID": "SPDXRef-npm-chart.js",
+      "name": "Chart.js",
+      "downloadLocation": "https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.6.1",
+      "primaryPackagePurpose": "LIBRARY",
+      "checksums": [
+        {
+          "algorithm": "SHA384",
+          "checksumValue": "966eed3625bfdee178b4bba3a047a847de3320e0dede1096a91b56d14831a5013742c9733a1943db652a424d6d481841"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/chart.js@4.6.1"
+        }
+      ],
+      "comment": "Loaded in the browser from jsDelivr; not in the container image, so image scanners do not see it. SRI: https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js sha384-lm7tNiW/3uF4tLujoEeoR94zIODe3hCWqRtW0UgxpQE3QslzOhlD22UqQk1tSBhB"
+    },
+    {
+      "SPDXID": "SPDXRef-npm-htmx.org",
+      "name": "htmx",
+      "downloadLocation": "https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-2-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.9.12",
+      "primaryPackagePurpose": "LIBRARY",
+      "checksums": [
+        {
+          "algorithm": "SHA384",
+          "checksumValue": "ba36f59596328099b3812c28c518206c21dc8dcd2b0765e842bc5e4d4432463ace9e50a862d6bcee22815aadc4b1d336"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/htmx.org@1.9.12"
+        }
+      ],
+      "comment": "Loaded in the browser from jsDelivr; not in the container image, so image scanners do not see it. SRI: https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2"
+    },
+    {
+      "SPDXID": "SPDXRef-Data-NIST-CSF-2.0",
+      "name": "NIST CSF 2.0 subcategory definitions",
+      "downloadLocation": "https://www.nist.gov/cyberframework",
+      "filesAnalyzed": false,
+      "supplier": "Organization: National Institute of Standards and Technology",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-US-Government-Work",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.0",
+      "primaryPackagePurpose": "OTHER",
+      "comment": "Seeded into nist_csf_reference by app/seed.py."
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-skerry"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-apscheduler"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-authlib"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-blinker"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-requests",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-certifi"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-cryptography",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-cffi"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-requests",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-charset-normalizer"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-click"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-authlib",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-cryptography"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-joserfc",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-cryptography"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-limits",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-deprecated"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-email-validator",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-dnspython"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-dnspython"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-docxtpl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-email-validator"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-openpyxl",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-et-xmlfile"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-sqlalchemy",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-wtf",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-login",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask-limiter"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask-login"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask-sqlalchemy"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask-wtf"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-sqlalchemy",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-greenlet"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-gunicorn"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-email-validator",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-idna"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-requests",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-idna"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-wtf",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-itsdangerous"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-itsdangerous"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-docxtpl",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-jinja2"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-jinja2"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-authlib",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-joserfc"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-limits"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-docxtpl",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-lxml"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-python-docx",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-lxml"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-wtforms",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-jinja2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-werkzeug",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-openpyxl"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-ordered-set"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-limits",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-packaging"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-cffi",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-pycparser"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-docxtpl",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-python-docx"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-python-dotenv"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-requests"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-sqlalchemy",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-sqlalchemy"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-sqlalchemy"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-python-docx",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-sqlalchemy",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-limits",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-apscheduler",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-tzlocal"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-requests",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-urllib3"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-werkzeug"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-login",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-werkzeug"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-werkzeug"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-deprecated",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-wrapt"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-flask-wtf",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-wtforms"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-wtforms"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Container-python-3.12-alpine3.24"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Container-caddy-2.11-alpine"
+    },
+    {
+      "spdxElementId": "SPDXRef-Container-python-3.12-alpine3.24",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-APK-musl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Container-python-3.12-alpine3.24",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-APK-busybox"
+    },
+    {
+      "spdxElementId": "SPDXRef-Container-python-3.12-alpine3.24",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-APK-openssl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-APK-libffi"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-APK-curl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-APK-su-exec"
+    },
+    {
+      "spdxElementId": "SPDXRef-APK-gcc",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-skerry"
+    },
+    {
+      "spdxElementId": "SPDXRef-APK-musl-dev",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-skerry"
+    },
+    {
+      "spdxElementId": "SPDXRef-APK-libffi-dev",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-skerry"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-npm-bootstrap"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-npm-bootstrap-icons"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-npm-chart.js"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-npm-htmx.org"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Data-NIST-CSF-2.0"
+    }
+  ]
+}
