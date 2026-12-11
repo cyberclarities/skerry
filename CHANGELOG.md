@@ -5,6 +5,27 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Jamf Posture (new)
+- **Device posture from Jamf Pro.** A nightly, read-only pull of Mac
+  inventory, checked three ways: macOS on the approved N / N-1 releases, a
+  check-in within 30 days, and FileVault on. Each failure is a row in a
+  queue to triage, dismiss with a reason, or raise as a risk on the same
+  pre-filled form the other queues use.
+- **The macOS baseline is set in the app.** Admin, Jamf Sync takes the
+  lowest accepted version for N (e.g. 27.1) and N-1 (e.g. 26.7.2), and the
+  check-in window. Anything else fails, including a release newer than N.
+  Saving re-checks every Mac at once. With no baseline set, the OS check
+  does not run.
+- **Evidence, not a test result.** Risks raised from Jamf show how many of
+  their Macs still fail. Skerry never records a control test on its own.
+- **No CVEs from Jamf.** Falcon already reports them through Spotlight.
+- Setup: `JAMF_INGEST.md`. New tables only. Pull the code and restart.
+
+### Admin menu
+- **Sync links show only when configured.** Spotlight Sync needs the Falcon
+  client ID and secret, Splashtop Sync the API token, Jamf Sync all three
+  Jamf settings. The pages still open by address.
+
 ### Splashtop Ingest (new)
 - **Pull vulnerabilities from Splashtop AEM.** A second queue, beside
   Spotlight, fed nightly from Splashtop's team vulnerabilities API. Review,

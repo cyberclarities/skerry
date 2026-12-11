@@ -153,6 +153,8 @@ skerry/
 ├── SETUP.md                Quick-start card
 ├── UPGRADE.md              Upgrading, rolling back, and restoring
 ├── SPOTLIGHT_INGEST.md     CrowdStrike Spotlight setup and behavior
+├── SPLASHTOP_INGEST.md     Splashtop AEM setup and behavior
+├── JAMF_INGEST.md          Jamf Pro posture setup and behavior
 ├── USER_GUIDE.md           For people using the register
 ├── SECURITY.md · SBOM.md   Security notes and software bill of materials
 └── ADMIN_GUIDE.md          This document
@@ -475,6 +477,12 @@ The Spotlight connection is configured in `.env`, not on the Settings page. Setu
 - The nightly sync runs only with `SPOTLIGHT_SYNC_ENABLED=true`, at `SPOTLIGHT_SYNC_HOUR`:`SPOTLIGHT_SYNC_MINUTE` container time (default 05:30).
 
 Everyone can view the **Spotlight Ingest** queue. Operators and admins work it.
+
+### 5.4 Jamf Pro posture
+
+The Jamf connection (URL, client ID, secret) is configured in `.env`. The **macOS baseline** is not: it is set in the app, on **Admin → Jamf Sync**, as the lowest accepted version for the current major release (N) and the one before it (N-1), with the check-in window (default 30 days). A Mac outside N / N-1, silent for the window or longer, or with FileVault off becomes a finding in the **Jamf Posture** queue. With no baseline set, the OS check does not run. Saving the baseline re-checks every Mac at once. Setup, the API client's single privilege, and every rule are in `JAMF_INGEST.md`.
+
+The nightly sync runs only with `JAMF_SYNC_ENABLED=true`, at `JAMF_SYNC_HOUR`:`JAMF_SYNC_MINUTE` container time (default 05:15). The **Admin** menu shows each sync link only when its credentials are set.
 
 ---
 
