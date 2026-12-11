@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "skerry-1.11.2",
-  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-784b1098-5bc4-4e00-9cae-5a6ec684600d",
+  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-020c89cb-b99d-47f7-abcd-c3f7191f665e",
   "creationInfo": {
-    "created": "2026-12-11T18:23:23Z",
+    "created": "2026-12-11T19:50:38Z",
     "creators": [
       "Organization: CyberClarities",
       "Tool: skerry-build_spdx_sbom"
@@ -1267,17 +1267,17 @@
       "relatedSpdxElement": "SPDXRef-PyPI-flask"
     },
     {
+      "spdxElementId": "SPDXRef-PyPI-flask-login",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-flask"
+    },
+    {
       "spdxElementId": "SPDXRef-PyPI-flask-sqlalchemy",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-flask"
     },
     {
       "spdxElementId": "SPDXRef-PyPI-flask-wtf",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-PyPI-flask"
-    },
-    {
-      "spdxElementId": "SPDXRef-PyPI-flask-login",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-flask"
     },
@@ -1327,12 +1327,12 @@
       "relatedSpdxElement": "SPDXRef-PyPI-idna"
     },
     {
-      "spdxElementId": "SPDXRef-PyPI-flask-wtf",
+      "spdxElementId": "SPDXRef-PyPI-flask",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-itsdangerous"
     },
     {
-      "spdxElementId": "SPDXRef-PyPI-flask",
+      "spdxElementId": "SPDXRef-PyPI-flask-wtf",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-itsdangerous"
     },
@@ -1367,11 +1367,6 @@
       "relatedSpdxElement": "SPDXRef-PyPI-lxml"
     },
     {
-      "spdxElementId": "SPDXRef-PyPI-wtforms",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
-    },
-    {
       "spdxElementId": "SPDXRef-PyPI-flask",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
@@ -1383,6 +1378,11 @@
     },
     {
       "spdxElementId": "SPDXRef-PyPI-werkzeug",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-wtforms",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-markupsafe"
     },
@@ -1432,12 +1432,7 @@
       "relatedSpdxElement": "SPDXRef-PyPI-sqlalchemy"
     },
     {
-      "spdxElementId": "SPDXRef-PyPI-python-docx",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
-    },
-    {
-      "spdxElementId": "SPDXRef-PyPI-sqlalchemy",
+      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
     },
@@ -1447,7 +1442,12 @@
       "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
     },
     {
-      "spdxElementId": "SPDXRef-PyPI-flask-limiter",
+      "spdxElementId": "SPDXRef-PyPI-python-docx",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
+    },
+    {
+      "spdxElementId": "SPDXRef-PyPI-sqlalchemy",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-typing-extensions"
     },
