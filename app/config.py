@@ -122,6 +122,22 @@ class Config:
     SPLASHTOP_SYNC_HOUR = int(os.environ.get("SPLASHTOP_SYNC_HOUR", 5))
     SPLASHTOP_SYNC_MINUTE = int(os.environ.get("SPLASHTOP_SYNC_MINUTE", 45))
 
+    # -- Jamf Pro device posture ----------------------------------------------
+    # An API client (Jamf Pro: Settings > API roles and clients) whose role
+    # carries ONE privilege: Read Computers. Nothing in this integration
+    # writes back to Jamf. The macOS baseline and the check-in window are set
+    # in the app, on the Jamf Sync page, not here. See JAMF_INGEST.md.
+    JAMF_URL = os.environ.get("JAMF_URL", "")  # https://yourorg.jamfcloud.com
+    JAMF_CLIENT_ID = os.environ.get("JAMF_CLIENT_ID", "")
+    JAMF_CLIENT_SECRET = os.environ.get("JAMF_CLIENT_SECRET", "")
+    JAMF_HTTP_TIMEOUT = int(os.environ.get("JAMF_HTTP_TIMEOUT", 60))
+    # Computers per request and the most requests per sync.
+    JAMF_PAGE_SIZE = int(os.environ.get("JAMF_PAGE_SIZE", 500))
+    JAMF_MAX_PAGES = int(os.environ.get("JAMF_MAX_PAGES", 200))
+    JAMF_SYNC_ENABLED = _flag("JAMF_SYNC_ENABLED", "false")
+    JAMF_SYNC_HOUR = int(os.environ.get("JAMF_SYNC_HOUR", 5))
+    JAMF_SYNC_MINUTE = int(os.environ.get("JAMF_SYNC_MINUTE", 15))
+
     # SMTP
     SMTP_HOST = os.environ.get("SMTP_HOST", "")
     SMTP_PORT = int(os.environ.get("SMTP_PORT", 587))

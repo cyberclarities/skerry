@@ -1,0 +1,38 @@
+{% extends "ingest/elevate_form.html" %}
+{% block breadcrumb %}
+  <a href="{{ url_for('jamf.index') }}">Jamf Posture</a> → Raise risk
+{% endblock %}
+
+{% block scope_line %}{{ findings|length }} finding(s) · {{ proposal.host_names|length }} Mac(s) · {{ proposal.scope_label }}{% endblock %}
+
+{% block score_source %}
+<p class="small text-muted mb-0">
+  Source: Jamf Pro computer inventory (macOS version, last check-in, FileVault state),
+  checked against the baseline your admin set in Skerry. The scores are a starting
+  point from the type of check and the share of the fleet affected, not a measurement.
+</p>
+{% endblock %}
+
+{% block findings_table %}
+<div class="card shadow-sm mb-3">
+  <div class="card-header bg-white py-2">
+    <strong class="small">Findings that will be linked to this risk ({{ findings|length }})</strong>
+  </div>
+  <div class="table-responsive" style="max-height:300px;overflow-y:auto">
+    <table class="table table-sm mb-0 small">
+      <thead><tr><th>Mac</th><th>Serial</th><th>Check</th><th>Detail</th><th>Failing since</th></tr></thead>
+      <tbody>
+      {% for r in findings %}
+        <tr>
+          <td>{{ r.computer.name or '—' }}</td>
+          <td>{{ r.computer.serial_number or '—' }}</td>
+          <td>{{ r.check_label }}</td>
+          <td>{{ r.detail or '' }}</td>
+          <td>{{ r.first_seen_at.strftime('%Y-%m-%d') if r.first_seen_at else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

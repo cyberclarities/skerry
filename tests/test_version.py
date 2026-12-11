@@ -60,7 +60,7 @@ def test_reports_is_one_collapsible_group_with_the_excel_export():
 
 def test_admin_is_a_collapsible_group_for_admins_only():
     from test_security_fixes import OPERATOR_PW, _make_operator
-    app = _make_app()
+    app = _make_app(FALCON_CLIENT_ID="id", FALCON_CLIENT_SECRET="secret")
     c = app.test_client()
     _login(c)
     html = c.get("/dashboard").get_data(as_text=True)
@@ -77,3 +77,26 @@ def test_admin_is_a_collapsible_group_for_admins_only():
     op = app.test_client()
     _login(op, "op", OPERATOR_PW)
     assert 'id="nav-admin"' not in op.get("/dashboard").get_data(as_text=True)
+
+
+def test_admin_sync_links_hide_until_configured():
+    """A sync page with no credentials behind it is a button that can only
+    fail, so the Admin menu leaves it out."""
+    c = _make_app(SPLASHTOP_API_TOKEN="", JAMF_URL="", JAMF_CLIENT_ID="",
+                  JAMF_CLIENT_SECRET="").test_client()
+    _login(c)
+    html = c.get("/dashboard").get_data(as_text=True)
+    start = html.index('id="nav-admin"')
+    group = html[start:html.index("</details>", start)]
+    for link in ("Spotlight Sync", "Splashtop Sync", "Jamf Sync"):
+        assert link not in group, link
+
+    c = _make_app(FALCON_CLIENT_ID="id", FALCON_CLIENT_SECRET="secret",
+                  SPLASHTOP_API_TOKEN="token", JAMF_URL="https://example.jamfcloud.com",
+                  JAMF_CLIENT_ID="id", JAMF_CLIENT_SECRET="secret").test_client()
+    _login(c)
+    html = c.get("/dashboard").get_data(as_text=True)
+    start = html.index('id="nav-admin"')
+    group = html[start:html.index("</details>", start)]
+    for link in ("Spotlight Sync", "Splashtop Sync", "Jamf Sync"):
+        assert link in group, link

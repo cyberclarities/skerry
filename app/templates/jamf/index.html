@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% import "ingest/_badges.html" as b %}
+{% block title %}Jamf Posture · Skerry{% endblock %}
+{% block breadcrumb %}Jamf Posture{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h4 class="mb-0">Jamf device posture</h4>
+    <p class="text-muted small mb-0">
+      Each Mac checked against three controls: macOS on the approved N / N-1 releases,
+      a check-in within {{ stale_days }} days, and FileVault on. One row per Mac per
+      failed check. CVEs on these Macs come from Falcon, not from here.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('jamf.computers') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-laptop"></i> All Macs</a>
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('jamf.runs') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-repeat"></i> Sync and baseline</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not baseline.ok %}
+<div class="alert alert-warning small py-2">
+  <strong>No macOS baseline is set, so the OS check is not running.</strong>
+  {% if current_user.is_admin %}Set N and N-1 on the <a href="{{ url_for('jamf.runs') }}">Jamf Sync</a> page.
+  {% else %}An admin sets it on the Jamf Sync page.{% endif %}
+</div>
+{% endif %}
+
+<div class="row g-2 mb-2 small">
+  <div class="col"><div class="card shadow-sm"><div class="card-body py-2 text-center">
+    <div class="fs-5 fw-semibold">{{ counts.computers }}</div><div class="text-muted">Macs in Jamf</div>
+  </div></div></div>
+  <div class="col"><div class="card shadow-sm"><div class="card-body py-2 text-center">
+    <div class="fs-5 fw-semibold {{ 'text-danger' if counts.os_failing }}">{{ counts.os_failing if counts.os_failing is not none else '—' }}</div>
+    <div class="text-muted">Outside N / N-1 <span class="d-block">{{ baseline.label() }}</span></div>
+  </div></div></div>
+  <div class="col"><div class="card shadow-sm"><div class="card-body py-2 text-center">
+    <div class="fs-5 fw-semibold {{ 'text-danger' if counts.stale }}">{{ counts.stale }}</div>
+    <div class="text-muted">No check-in, {{ stale_days }}+ days</div>
+  </div></div></div>
+  <div class="col"><div class="card shadow-sm"><div class="card-body py-2 text-center">
+    <div class="fs-5 fw-semibold {{ 'text-danger' if counts.filevault_off }}">{{ counts.filevault_off }}</div>
+    <div class="text-muted">FileVault off{% if counts.filevault_unknown %} <span class="d-block">{{ counts.filevault_unknown }} not reported</span>{% endif %}</div>
+  </div></div></div>
+</div>
+<p class="small text-muted">
+  {% if last_run %}
+    Last sync {{ last_run.started_at.strftime('%Y-%m-%d %H:%M') }} UTC:
+    <span class="{{ 'text-danger' if last_run.status == 'failed' else 'text-warning-emphasis' if last_run.status == 'partial' else '' }}">{{ last_run.status }}</span>.
+    Counts reflect what Jamf reported then, against the baseline in force now.
+  {% else %}
+    No Jamf sync has run yet.
+  {% endif %}
+</p>
+
+<form method="GET" class="row g-2 align-items-end mb-3 small">
+  <div class="col-md-2">
+    <label class="form-label text-muted mb-1">Queue</label>
+    <select name="state" class="form-select form-select-sm">
+      {% for v, l in [('','New and Triaged'),('new','New'),('triaged','Triaged'),('elevated','On a risk'),('dismissed','Dismissed'),('all','All')] %}
+        <option value="{{ v }}" {{ 'selected' if f.state == v }}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label text-muted mb-1">Check</label>
+    <select name="check" class="form-select form-select-sm">
+      <option value="">Any</option>
+      {% for key, (label, _csf) in checks.items() %}
+        <option value="{{ key }}" {{ 'selected' if f.check == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label text-muted mb-1">Search Mac, serial or user</label>
+    <input type="text" name="q" value="{{ f.q }}" class="form-control form-control-sm">
+  </div>
+  <div class="col-md-2">
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="closed" value="1" id="closed" {{ 'checked' if f.closed }}>
+      <label class="form-check-label" for="closed">Include fixed</label></div>
+  </div>
+  <div class="col-md-2 text-md-end"><button class="btn btn-sm btn-primary">Filter</button></div>
+</form>
+
+{% if not rows %}
+  <div class="alert alert-light border">No findings match these filters.</div>
+{% else %}
+<form method="POST" action="{{ url_for('jamf.triage') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  {% if current_user.is_operator %}
+  <div class="card shadow-sm mb-2"><div class="card-body py-2">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <input type="text" name="reason" class="form-control form-control-sm"
+               placeholder="Reason (required to dismiss; kept with the finding)">
+      </div>
+      <div class="col-md-7 text-md-end">
+        <span class="small text-muted me-2" id="jf-count">0 selected</span>
+        <button type="submit" formaction="{{ url_for('jamf.elevate') }}" class="btn btn-sm btn-primary jf-act" disabled>
+          <i class="bi bi-shield-plus"></i> Raise risk</button>
+        <button type="submit" name="action" value="triage" class="btn btn-sm btn-outline-warning jf-act" disabled>Triaged</button>
+        <button type="submit" name="action" value="dismiss" class="btn btn-sm btn-outline-secondary jf-act" disabled>Dismiss</button>
+        <button type="submit" name="action" value="reopen" class="btn btn-sm btn-outline-secondary jf-act" disabled>Back to New</button>
+      </div>
+    </div>
+  </div></div>
+  {% endif %}
+
+  <div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle small">
+      <thead><tr>
+        {% if current_user.is_operator %}<th><input type="checkbox" id="jf-all" class="form-check-input"></th>{% endif %}
+        <th>Mac</th><th>Serial</th><th>User</th><th>Check</th><th>Detail</th>
+        <th>macOS</th><th>Last check-in</th><th>Failing since</th><th>Queue</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        {% set c = r.computer %}
+        <tr class="{{ 'text-muted' if not r.is_open }}">
+          {% if current_user.is_operator %}
+          <td><input type="checkbox" name="finding_ids" value="{{ r.id }}" class="form-check-input jf-box"
+                     {{ 'disabled' if r.elevation_id }}></td>
+          {% endif %}
+          <td>{{ c.name or '—' }}{% if not r.is_open %} <span class="badge bg-light text-dark">fixed</span>{% endif %}</td>
+          <td>{{ c.serial_number or '—' }}</td>
+          <td>{{ c.username or '—' }}</td>
+          <td>{{ r.check_label }}</td>
+          <td>{{ r.detail or '' }}</td>
+          <td>{{ c.os_label or '—' }}</td>
+          <td>{{ c.last_contact_at.strftime('%Y-%m-%d') if c.last_contact_at else 'never' }}</td>
+          <td>{{ r.first_seen_at.strftime('%Y-%m-%d') if r.first_seen_at else '—' }}</td>
+          <td>{{ b.state(r.ingest_state) }}
+            {% if r.risk_id %}<a href="{{ url_for('risks.detail', risk_pk=r.risk_id) }}" class="small">risk</a>{% endif %}
+            {% if r.dismissed_reason %}<div class="text-muted">{{ r.dismissed_reason|truncate(80) }}</div>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</form>
+
+{% if pages > 1 %}
+<nav class="mt-2 small">
+  {% if page > 1 %}<a href="{{ url_for('jamf.index', **dict(request.args, page=page-1)) }}">← Previous</a>{% endif %}
+  <span class="mx-2 text-muted">Page {{ page }} of {{ pages }} · {{ total }} finding(s)</span>
+  {% if page < pages %}<a href="{{ url_for('jamf.index', **dict(request.args, page=page+1)) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+
+<div class="row g-3 mt-2">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-2"><strong class="small">Last 30 days</strong></div>
+      <div class="table-responsive" style="max-height:320px;overflow-y:auto"><table class="table table-sm mb-0 small">
+        <thead><tr><th>Day</th><th class="text-center">Macs</th><th class="text-center">Outside N / N-1</th>
+          <th class="text-center">No check-in</th><th class="text-center">FileVault off</th></tr></thead>
+        <tbody>
+        {% for d in history %}
+          <tr><td>{{ d.day }}</td><td class="text-center">{{ d.computers }}</td>
+            <td class="text-center" title="Baseline: {{ d.baseline }}">{{ d.os_failing if d.os_failing is not none else '—' }}</td>
+            <td class="text-center" title="{{ d.stale_days }} days">{{ d.stale }}</td>
+            <td class="text-center">{{ d.filevault_off }}</td></tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">No history yet. One row is kept per day a sync runs.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-2"><strong class="small">Risks raised from Jamf</strong></div>
+      <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+        <thead><tr><th>Date</th><th>Risk</th><th>Scope</th><th class="text-center">Macs</th>
+          <th class="text-center">Still failing</th></tr></thead>
+        <tbody>
+        {% for e in elevations %}
+          <tr><td>{{ e.created_at.strftime('%Y-%m-%d') }}</td>
+            <td>{% if e.risk %}<a href="{{ url_for('risks.detail', risk_pk=e.risk_id) }}">{{ e.risk_ref }}</a>
+                {% else %}<span class="text-muted">{{ e.risk_ref }} (deleted)</span>{% endif %}</td>
+            <td>{{ e.scope_label }}</td>
+            <td class="text-center">{{ e.computer_count }}</td>
+            <td class="text-center">{{ e.open_count() }}</td></tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">No risks raised from Jamf yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-footer bg-white small text-muted">
+        Still failing is evidence for whoever records the control test on that risk.
+        Skerry does not record a test result on its own.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var boxes = document.querySelectorAll('.jf-box:not([disabled])');
+    var acts = document.querySelectorAll('.jf-act');
+    var count = document.getElementById('jf-count');
+    function refresh() {
+      var n = document.querySelectorAll('.jf-box:checked').length;
+      if (count) { count.textContent = n + ' selected'; }
+      acts.forEach(function (b) { b.disabled = n === 0; });
+    }
+    boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+    document.getElementById('jf-all')?.addEventListener('change', function (e) {
+      boxes.forEach(function (b) { b.checked = e.target.checked; });
+      refresh();
+    });
+  })();
+</script>
+{% endblock %}

@@ -952,6 +952,13 @@ def _retire_history(risk: Risk):
                SplashtopVulnerability.vuln_finding_id.in_(vuln_ids or [-1]))),
         risk.risk_id)
 
+    # And Jamf posture findings, which link to the risk directly.
+    from app.jamf.elevate import release as release_jamf
+    from app.models_jamf import JamfElevation, JamfFinding
+    JamfElevation.query.filter_by(risk_id=risk.id).update(
+        {"risk_id": None}, synchronize_session=False)
+    release_jamf(JamfFinding.query.filter(JamfFinding.risk_id == risk.id), risk.risk_id)
+
 
 def _snapshot(risk: Risk) -> dict:
     """Capture a dict snapshot of key risk fields for diffing."""

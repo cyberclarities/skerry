@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Jamf Sync · Skerry{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('jamf.index') }}">Jamf Posture</a> → Sync and baseline{% endblock %}
+
+{% block content %}
+{% if running %}<meta http-equiv="refresh" content="15">{% endif %}
+<h4 class="mb-3">Jamf sync and baseline</h4>
+
+{% if not configured %}
+<div class="alert alert-warning">
+  <strong>Jamf is not configured.</strong>
+  In Jamf Pro, go to Settings → API roles and clients. Create a role with one
+  privilege, <em>Read Computers</em>, and a client that has only that role. Then set
+  <code>JAMF_URL</code>, <code>JAMF_CLIENT_ID</code> and <code>JAMF_CLIENT_SECRET</code>
+  in <code>.env</code> and restart. See <code>JAMF_INGEST.md</code>.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white py-2"><strong class="small">macOS baseline and check-in window</strong></div>
+      <div class="card-body">
+        <p class="small text-muted">
+          A Mac passes the OS check only if it runs the current major release (N) at or above
+          the version below, or the previous major release (N-1) at or above its version.
+          Anything older, and anything newer than N, fails. Leave N-1 blank to accept the
+          current release only. With N blank, the OS check does not run.
+        </p>
+        <form method="POST" action="{{ url_for('jamf.baseline') }}" class="row g-2 align-items-end small">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-sm-4">
+            <label class="form-label mb-1" for="os_current">N: lowest accepted version</label>
+            <input type="text" id="os_current" name="os_current" value="{{ os_current }}"
+                   class="form-control form-control-sm" placeholder="e.g. 27.1">
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label mb-1" for="os_previous">N-1: lowest accepted version</label>
+            <input type="text" id="os_previous" name="os_previous" value="{{ os_previous }}"
+                   class="form-control form-control-sm" placeholder="e.g. 26.7.2">
+          </div>
+          <div class="col-sm-2">
+            <label class="form-label mb-1" for="stale_days">Check-in days</label>
+            <input type="number" id="stale_days" name="stale_days" value="{{ stale_days }}"
+                   min="1" max="365" class="form-control form-control-sm">
+          </div>
+          <div class="col-sm-2 text-sm-end">
+            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+          </div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">
+          Saving re-checks every Mac against stored inventory right away. Each change is
+          written to the application log with who made it.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white py-2"><strong class="small">macOS versions in the fleet</strong></div>
+      <div class="table-responsive" style="max-height:220px;overflow-y:auto"><table class="table table-sm mb-0 small">
+        <thead><tr><th>Version</th><th class="text-center">Macs</th></tr></thead>
+        <tbody>
+        {% for version, n in versions %}
+          <tr><td>{{ version or 'not reported' }}</td><td class="text-center">{{ n }}</td></tr>
+        {% else %}
+          <tr><td colspan="2" class="text-center text-muted py-3">No inventory yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="row small mb-3">
+    <div class="col-md-6"><span class="text-muted">Jamf Pro:</span> {{ jamf_url }}</div>
+    <div class="col-md-6"><span class="text-muted">Scheduled sync:</span>
+      {% if schedule_enabled %}daily at {{ '%02d'|format(schedule_hour) }}:{{ '%02d'|format(schedule_minute) }} server time
+      {% else %}<span class="text-danger">disabled</span>{% endif %}</div>
+  </div>
+  <form method="POST" action="{{ url_for('jamf.sync') }}" class="d-flex gap-2 justify-content-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="button" id="test-btn" class="btn btn-sm btn-outline-secondary">Test connection</button>
+    <button type="submit" class="btn btn-sm btn-primary" {{ 'disabled' if not configured }}>
+      <i class="bi bi-arrow-repeat"></i> Run sync now</button>
+  </form>
+  <div id="test-result" class="small mt-2"></div>
+</div></div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white py-2"><strong class="small">Sync history</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Started (UTC)</th><th>Trigger</th><th>Status</th>
+      <th class="text-center">Fetched</th><th class="text-center">New Macs</th><th class="text-center">Updated</th>
+      <th class="text-center">Removed</th><th class="text-center">Findings opened</th>
+      <th class="text-center">Findings closed</th><th class="text-center">Skipped</th>
+      <th class="text-center">Seconds</th><th>By</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td class="small">{{ r.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="small">{{ r.trigger }}</td>
+        <td><span class="badge {{ {'success':'bg-success','partial':'bg-warning text-dark','failed':'bg-danger','running':'bg-secondary'}.get(r.status,'bg-light text-dark') }}">{{ r.status }}</span>
+          {% if r.error_message %}<div class="small {{ 'text-warning-emphasis' if r.status == 'partial' else 'text-danger' }}">{{ r.error_message|truncate(240) }}</div>{% endif %}</td>
+        <td class="text-center">{{ r.records_fetched }}</td>
+        <td class="text-center">{{ r.created }}</td>
+        <td class="text-center">{{ r.updated }}</td>
+        <td class="text-center">{{ r.removed }}</td>
+        <td class="text-center">{{ r.findings_opened }}</td>
+        <td class="text-center">{{ r.findings_closed }}</td>
+        <td class="text-center {{ 'text-danger fw-semibold' if r.parse_errors }}">{{ r.parse_errors }}</td>
+        <td class="text-center small">{{ r.duration_seconds or '—' }}</td>
+        <td class="small">{{ r.run_by.name if r.run_by else 'scheduler' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="12" class="text-center text-muted py-3">No sync has run yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('test-btn')?.addEventListener('click', function () {
+    var out = document.getElementById('test-result');
+    out.className = 'small mt-2'; out.textContent = 'Testing…';
+    fetch('{{ url_for("jamf.test_connection") }}', {method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token() }}'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { out.className = 'small mt-2 ' + (d.ok ? 'text-success' : 'text-danger'); out.textContent = d.message; })
+      .catch(function (e) { out.className = 'small mt-2 text-danger'; out.textContent = 'Request failed: ' + e; });
+  });
+</script>
+{% endblock %}

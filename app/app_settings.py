@@ -55,8 +55,21 @@ NOTICES = {
     NOTICE_ESCALATION: "Board escalation, to every admin",
 }
 
+# ── Jamf Pro device posture ──────────────────────────────────────────────
+# The macOS baseline: the lowest acceptable version on the current major
+# release (N) and on the one before it (N-1). Anything else fails. Blank
+# means no baseline is set, and the OS check does not run: Skerry will not
+# guess a bar nobody chose. See app/jamf/posture.py.
+JAMF_OS_CURRENT = "jamf_os_current"
+JAMF_OS_PREVIOUS = "jamf_os_previous"
+# Days without a check-in before a Mac counts as no longer managed.
+JAMF_STALE_DAYS = "jamf_stale_days"
+
 # Stored as text. Booleans are "1"/"0"; the field list is comma-separated.
 DEFAULTS = {
+    JAMF_OS_CURRENT: "",
+    JAMF_OS_PREVIOUS: "",
+    JAMF_STALE_DAYS: "30",
     TICKET_ENABLED: "0",
     TICKET_ADDRESS: "",
     TICKET_AUTO_SEND: "off",

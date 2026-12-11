@@ -192,6 +192,11 @@
       <i class="bi bi-pc-display"></i> Splashtop Ingest
     </a>
     {% endif %}
+    {% if jamf_enabled %}
+    <a href="{{ url_for('jamf.index') }}" class="{{ 'active' if request.blueprint == 'jamf' and request.endpoint != 'jamf.runs' }}">
+      <i class="bi bi-laptop"></i> Jamf Posture
+    </a>
+    {% endif %}
 
     {% set in_reports = request.blueprint in ('reports', 'exports') %}
     <details class="nav-group" id="nav-reports" data-keep-open="{{ 'yes' if in_reports else 'no' }}" open>
@@ -220,7 +225,7 @@
     </details>
 
     {% if current_user.is_admin %}
-    {% set in_admin = request.blueprint in ('users', 'settings') or request.endpoint in ('ingest.runs', 'splashtop.runs') %}
+    {% set in_admin = request.blueprint in ('users', 'settings') or request.endpoint in ('ingest.runs', 'splashtop.runs', 'jamf.runs') %}
     <details class="nav-group" id="nav-admin" data-keep-open="{{ 'yes' if in_admin else 'no' }}" open>
       <summary class="nav-section">Admin <i class="bi bi-chevron-right chev"></i></summary>
       <a href="{{ url_for('users.manage') }}" class="{{ 'active' if request.blueprint == 'users' }}">
@@ -240,6 +245,11 @@
       {% if splashtop_configured %}
       <a href="{{ url_for('splashtop.runs') }}" class="{{ 'active' if request.endpoint == 'splashtop.runs' }}">
         <i class="bi bi-arrow-repeat"></i> Splashtop Sync
+      </a>
+      {% endif %}
+      {% if jamf_configured %}
+      <a href="{{ url_for('jamf.runs') }}" class="{{ 'active' if request.endpoint == 'jamf.runs' }}">
+        <i class="bi bi-arrow-repeat"></i> Jamf Sync
       </a>
       {% endif %}
     </details>

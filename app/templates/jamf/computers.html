@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Macs · Jamf Posture · Skerry{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('jamf.index') }}">Jamf Posture</a> → All Macs{% endblock %}
+
+{% block content %}
+<h4 class="mb-1">Macs in Jamf</h4>
+<p class="text-muted small">Every Mac from the last complete Jamf pull, with any check it fails now.</p>
+
+<form method="GET" class="row g-2 align-items-end mb-3 small">
+  <div class="col-md-4">
+    <label class="form-label text-muted mb-1">Search name, serial, user or macOS version</label>
+    <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm">
+  </div>
+  <div class="col-md-3">
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="gone" value="1" id="gone" {{ 'checked' if gone }}>
+      <label class="form-check-label" for="gone">Include Macs no longer in Jamf</label></div>
+  </div>
+  <div class="col-md-2"><button class="btn btn-sm btn-primary">Filter</button></div>
+</form>
+
+<div class="card shadow-sm"><div class="table-responsive">
+  <table class="table table-sm table-hover mb-0 align-middle small">
+    <thead><tr><th>Mac</th><th>Serial</th><th>Model</th><th>User</th><th>macOS</th><th>Build</th>
+      <th>FileVault</th><th>Last check-in</th><th>Managed</th><th>Failing</th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+      <tr class="{{ 'text-muted' if not c.present }}">
+        <td>{{ c.name or '—' }}{% if not c.present %} <span class="badge bg-light text-dark">gone</span>{% endif %}</td>
+        <td>{{ c.serial_number or '—' }}</td>
+        <td>{{ c.model or '—' }}</td>
+        <td>{{ c.username or '—' }}</td>
+        <td>{{ c.os_label or '—' }}</td>
+        <td>{{ c.os_build or '—' }}</td>
+        <td>{{ 'On' if c.filevault_enabled else 'Off' if c.filevault_enabled is sameas false else 'Not reported' }}</td>
+        <td>{{ c.last_contact_at.strftime('%Y-%m-%d %H:%M') if c.last_contact_at else 'never' }}</td>
+        <td>{{ 'Yes' if c.managed else 'No' if c.managed is sameas false else '—' }}</td>
+        <td>{% for f in failing.get(c.id, []) %}<span class="badge bg-danger-subtle text-danger-emphasis me-1" title="{{ f.detail }}">{{ f.check_label }}</span>{% else %}<span class="text-success">None</span>{% endfor %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-muted py-3">No Macs yet. Run a Jamf sync.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+{% if pages > 1 %}
+<nav class="mt-2 small">
+  {% if page > 1 %}<a href="{{ url_for('jamf.computers', **dict(request.args, page=page-1)) }}">← Previous</a>{% endif %}
+  <span class="mx-2 text-muted">Page {{ page }} of {{ pages }} · {{ total }} Mac(s)</span>
+  {% if page < pages %}<a href="{{ url_for('jamf.computers', **dict(request.args, page=page+1)) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

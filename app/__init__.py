@@ -11,6 +11,7 @@ from .models import db, User
 # no existing table is altered. See app/models_spotlight.py.
 from . import models_spotlight  # noqa: F401
 from . import models_splashtop  # noqa: F401
+from . import models_jamf  # noqa: F401
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -69,6 +70,7 @@ def create_app(config_class=Config):
     from .routes.settings_routes import settings_bp
     from .routes.ingest_routes import ingest_bp
     from .routes.splashtop_routes import splashtop_bp
+    from .routes.jamf_routes import jamf_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(risks_bp)
@@ -79,6 +81,7 @@ def create_app(config_class=Config):
     app.register_blueprint(settings_bp)
     app.register_blueprint(ingest_bp)
     app.register_blueprint(splashtop_bp)
+    app.register_blueprint(jamf_bp)
 
     # Security headers on every response
     @app.after_request
@@ -143,6 +146,8 @@ def create_app(config_class=Config):
         mark_interrupted_runs()
         from .splashtop.ingest import mark_interrupted_runs as mark_splashtop_interrupted
         mark_splashtop_interrupted()
+        from .jamf.ingest import mark_interrupted_runs as mark_jamf_interrupted
+        mark_jamf_interrupted()
 
     # Say at startup when mail is half set up, so it shows in the log before
     # anyone presses Send. A blank SMTP setup is the shipped default, not a fault.
@@ -154,7 +159,8 @@ def create_app(config_class=Config):
 
     # Background scheduler for email notifications and the Spotlight pull
     if (mail_ok or app.config.get("SPOTLIGHT_SYNC_ENABLED")
-            or app.config.get("SPLASHTOP_SYNC_ENABLED")):
+            or app.config.get("SPLASHTOP_SYNC_ENABLED")
+            or app.config.get("JAMF_SYNC_ENABLED")):
         _start_scheduler(app)
 
     # Template globals
@@ -173,6 +179,10 @@ def create_app(config_class=Config):
             "spotlight_configured": bool(app.config.get("FALCON_CLIENT_ID")
                                          and app.config.get("FALCON_CLIENT_SECRET")),
             "splashtop_configured": bool(app.config.get("SPLASHTOP_API_TOKEN")),
+            "jamf_configured": _jamf_configured(app),
+            # Like Splashtop: the posture page stays once it holds data, so
+            # removing the credentials does not hide findings already on risks.
+            "jamf_enabled": _jamf_visible(app),
         }
 
     logging.basicConfig(level=logging.INFO)
@@ -198,6 +208,22 @@ def _splashtop_visible(app):
     try:
         from .models_splashtop import SplashtopVulnerability
         return db.session.query(SplashtopVulnerability.id).first() is not None
+    except Exception:  # noqa: BLE001 -- a menu link is not worth a 500
+        return False
+
+
+def _jamf_configured(app):
+    cfg = app.config
+    return bool(cfg.get("JAMF_URL") and cfg.get("JAMF_CLIENT_ID")
+                and cfg.get("JAMF_CLIENT_SECRET"))
+
+
+def _jamf_visible(app):
+    if _jamf_configured(app):
+        return True
+    try:
+        from .models_jamf import JamfComputer
+        return db.session.query(JamfComputer.id).first() is not None
     except Exception:  # noqa: BLE001 -- a menu link is not worth a 500
         return False
 
@@ -268,6 +294,26 @@ def _start_scheduler(app):
                 "Splashtop sync scheduled daily at %02d:%02d",
                 app.config.get("SPLASHTOP_SYNC_HOUR", 5),
                 app.config.get("SPLASHTOP_SYNC_MINUTE", 45),
+            )
+
+        if app.config.get("JAMF_SYNC_ENABLED"):
+            from .jamf.ingest import run_sync_job as run_jamf_job
+            scheduler.add_job(
+                func=run_jamf_job,
+                args=[app],
+                trigger="cron",
+                hour=int(app.config.get("JAMF_SYNC_HOUR", 5)),
+                minute=int(app.config.get("JAMF_SYNC_MINUTE", 15)),
+                id="jamf_sync",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+                misfire_grace_time=3600,
+            )
+            app.logger.info(
+                "Jamf sync scheduled daily at %02d:%02d",
+                app.config.get("JAMF_SYNC_HOUR", 5),
+                app.config.get("JAMF_SYNC_MINUTE", 15),
             )
 
         if not scheduler.get_jobs():
