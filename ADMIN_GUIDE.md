@@ -989,6 +989,30 @@ A clean scan is a floor, not a verdict. Advisories can trail a release by days; 
 
 **The record.** `SBOM.md` lists every component and version. Regenerate it in any release that changes one of these layers; `UPGRADE.md` section 12 has the order.
 
+**Rebuilding the SPDX file.** `manifest/sbom.spdx.json` is the machine-readable SBOM, in SPDX 2.3 JSON. It is built from the repo, not from the image: the version, the lock file, the Dockerfile, and the CDN tags in the templates. From the repo root:
+
+```bash
+python3 scripts/build_spdx_sbom.py
+```
+
+It prints `Wrote` when a dependency changed and `Unchanged` when nothing did, so running it twice is harmless. It needs Python 3 and nothing else. Add `-o <file>` to write somewhere other than `manifest/`.
+
+On a maintainer's clone, the pre-commit hook runs this on every commit and stages the result. Turn it on once per clone:
+
+```bash
+git config core.hooksPath scripts/git-hooks
+```
+
+A failed build blocks the commit. That means a dependency has no license recorded in the script, or the lock, Dockerfile, or templates disagree with what it expects. Fix the cause; `git commit --no-verify` skips the hook, but the SBOM then trails the code.
+
+The file says what the repo pins, not what the image holds. Alpine package versions resolve at build time, so those packages carry no version in it. For exact versions, scan the built image on the host that runs it:
+
+```bash
+syft skerry-web:latest -o spdx-json > sbom-image.spdx.json
+```
+
+Keep that output out of `manifest/` so it never overwrites the repo's file. `docker compose images` shows the image name if the install folder is not named `skerry`.
+
 ---
 
 ## 11. Troubleshooting
