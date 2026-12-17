@@ -1,0 +1,45 @@
+{% extends "auth/_card.html" %}
+{% block title %}Set up your authenticator{% endblock %}
+{% block card %}
+<h6 class="fw-semibold">Set up your authenticator app</h6>
+{% if signing_in and required %}
+<p class="small text-muted">
+  This server asks for a code from an authenticator app at every password
+  sign-in. Set one up now to finish signing in. Microsoft Authenticator,
+  Google Authenticator, 1Password, and most password managers all work.
+</p>
+{% elif user.mfa_enabled %}
+<p class="small text-muted">
+  Moving to a new device. Your current authenticator keeps working until
+  you confirm the new one below.
+</p>
+{% else %}
+<p class="small text-muted">
+  Microsoft Authenticator, Google Authenticator, 1Password, and most password
+  managers all work.
+</p>
+{% endif %}
+<ol class="small ps-3">
+  <li>In the app, add an account and scan this code.</li>
+  <li>Enter the six-digit code the app shows.</li>
+</ol>
+<img class="qr mb-2" src="{{ qr }}" alt="QR code for your authenticator app">
+<p class="small text-muted text-center mb-3">
+  Cannot scan? Enter this key by hand, time-based:<br>
+  <span class="font-monospace text-body">{{ key }}</span>
+</p>
+<form method="POST" action="{{ url_for('auth.mfa_setup') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label for="code" class="form-label fw-semibold small">Code from the app</label>
+    <input type="text" class="form-control code-input" id="code" name="code"
+           inputmode="numeric" autocomplete="one-time-code" required autofocus
+           maxlength="8" placeholder="123456">
+  </div>
+  <button type="submit" class="btn btn-primary w-100">Confirm</button>
+</form>
+<p class="small mt-3 mb-0">
+  {% if signing_in %}<a href="{{ url_for('auth.mfa_cancel') }}">Start over</a>
+  {% else %}<a href="{{ url_for('account.security') }}">Back to Account Security</a>{% endif %}
+</p>
+{% endblock %}

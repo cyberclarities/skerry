@@ -78,6 +78,7 @@ LICENSES = {
     "python-docx": "MIT",
     "python-dotenv": "BSD-3-Clause",
     "requests": "Apache-2.0",
+    "segno": "BSD-3-Clause",
     "sqlalchemy": "MIT",
     "typing-extensions": "PSF-2.0",
     "tzdata": "Apache-2.0",

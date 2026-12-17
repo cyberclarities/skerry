@@ -39,10 +39,16 @@ RUN addgroup -S -g 10001 skerry \
 EXPOSE 5000
 
 ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
-# GUNICORN_TIMEOUT is how long one request may run before gunicorn kills the
-# worker. The Spotlight sync runs on a background thread, not in a request, so
-# it is not bound by this. 300s covers a large Excel export or database import.
-# One worker on purpose: the sync lock and the scheduler live in that process.
+# One worker process on purpose: the sync lock and the scheduler live in it.
+# Threads within it (gthread), so one slow request is not the whole app.
+# With the plain sync worker, a database download to a slow client, or a
+# browser sitting on its Save dialog, held the only worker until the client
+# finished reading. Behind Stile, which streams rather than spooling to disk,
+# that could be minutes: nobody else got a page, and at GUNICORN_TIMEOUT
+# gunicorn killed the worker mid-download. Now a download holds one thread.
+#
+# GUNICORN_TIMEOUT now restarts a worker process that stops responding, not a
+# request that runs long. The Spotlight sync runs on its own thread either way.
 # --no-control-socket: gunicorn 25.1 and later open a management socket under
 # $HOME by default. Skerry does not use it, and the app user has no home.
-CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --timeout ${GUNICORN_TIMEOUT:-300} --no-control-socket 'run:app'"]
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --worker-class gthread --threads ${GUNICORN_THREADS:-4} --timeout ${GUNICORN_TIMEOUT:-300} --no-control-socket 'run:app'"]

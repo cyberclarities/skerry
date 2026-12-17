@@ -67,15 +67,24 @@ def create_app(config_class=Config):
 
     @login_manager.user_loader
     def load_user(user_id):
-        # user_id is "<id>:<stamp>" (see User.get_id). A cookie from before a
-        # password change carries the old stamp and is refused. Bare ids from
-        # before this format existed are refused too: one forced sign-in.
+        # user_id is "<id>:<stamp>:<version>" (see User.get_id). A cookie from
+        # before a password change carries the old stamp, and one from before
+        # a sign-out the old version; both are refused. "<id>:<stamp>" cookies
+        # from before the version existed read as version 0. Bare ids are
+        # refused. Inactive users are refused here, not left to Flask-Login.
         import hmac
-        uid, _, stamp = str(user_id).partition(":")
-        if not uid.isdigit() or not stamp:
+        parts = str(user_id).split(":")
+        if len(parts) == 2:
+            parts.append("0")
+        if len(parts) != 3 or not parts[0].isdigit() or not parts[1] or not parts[2].isdigit():
             return None
+        uid, stamp, version = parts
         user = db.session.get(User, int(uid))
-        if user is None or not hmac.compare_digest(stamp, user.session_stamp()):
+        if user is None or not user.is_active:
+            return None
+        if not hmac.compare_digest(stamp, user.session_stamp()):
+            return None
+        if int(version) != user.session_version():
             return None
         return user
 
@@ -90,6 +99,7 @@ def create_app(config_class=Config):
     from .routes.ingest_routes import ingest_bp
     from .routes.splashtop_routes import splashtop_bp
     from .routes.jamf_routes import jamf_bp
+    from .routes.account_routes import account_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(risks_bp)
@@ -101,6 +111,29 @@ def create_app(config_class=Config):
     app.register_blueprint(ingest_bp)
     app.register_blueprint(splashtop_bp)
     app.register_blueprint(jamf_bp)
+    app.register_blueprint(account_bp)
+
+    # Lost phone, or SECRET_KEY changed, and nobody left who can use the Users
+    # page: docker compose exec web flask --app run reset-mfa <username>
+    import click
+
+    @app.cli.command("reset-mfa")
+    @click.argument("username")
+    def reset_mfa(username):
+        """Remove a user's authenticator and end their sessions."""
+        from .models import UserMFA
+        user = User.query.filter(db.func.lower(User.username) == username.strip().lower()).first()
+        if user is None:
+            raise click.ClickException(f"No user named {username!r}.")
+        record = db.session.get(UserMFA, user.id)
+        if record is not None:
+            db.session.delete(record)
+        user.end_sessions()
+        db.session.commit()
+        app.logger.warning("AUDIT MFA reset for %s (user id %s) from the command line",
+                           user.username, user.id)
+        click.echo(f"Authenticator removed for {user.username}. They set up a new one "
+                   "at their next password sign-in.")
 
     # Security headers on every response
     @app.after_request

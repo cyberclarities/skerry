@@ -38,7 +38,10 @@
           <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else "Never" }}</td>
           <td>
             {% if u.oidc_sub %}<span class="badge bg-info text-dark">SSO</span>{% endif %}
-            {% if u.password_hash %}<span class="badge bg-secondary">Local</span>{% endif %}
+            {% if u.password_hash %}<span class="badge bg-secondary">Local</span>
+              {% if u.mfa_enabled %}<span class="badge bg-success" title="Authenticator app set up">MFA</span>
+              {% else %}<span class="badge bg-warning text-dark" title="No authenticator yet">No MFA</span>{% endif %}
+            {% endif %}
           </td>
           <td>
             <button class="btn btn-xs btn-outline-primary btn-sm py-0 px-1"
@@ -59,6 +62,16 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-xs btn-outline-danger btn-sm py-0 px-1" title="Deactivate">
                 <i class="bi bi-person-dash"></i>
+              </button>
+            </form>
+            {% endif %}
+            {% if u.mfa_enabled %}
+            <form method="POST" action="{{ url_for('users.reset_mfa', user_id=u.id) }}"
+                  class="d-inline"
+                  data-confirm="Remove the authenticator for {{ u.name }}? Their open sessions end, and they set up a new one at their next sign-in.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-xs btn-outline-warning btn-sm py-0 px-1" title="Reset MFA">
+                <i class="bi bi-phone-flip"></i>
               </button>
             </form>
             {% endif %}

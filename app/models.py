@@ -41,7 +41,33 @@ class User(UserMixin, db.Model):
         return hashlib.sha256((self.password_hash or "").encode()).hexdigest()[:16]
 
     def get_id(self):
-        return f"{self.id}:{self.session_stamp()}"
+        # id : password stamp : session version. The stamp ends every session
+        # when the password changes; the version ends them on sign-out and on
+        # an MFA reset. A cookie from before the version existed carries two
+        # parts and is read as version 0, so the upgrade signs nobody out.
+        return f"{self.id}:{self.session_stamp()}:{self.session_version()}"
+
+    def session_version(self):
+        row = db.session.get(UserSessionVersion, self.id) if self.id else None
+        return row.version if row else 0
+
+    def end_sessions(self):
+        """Invalidate every session and remember cookie this user holds, on
+        every device. Commit is the caller's."""
+        row = db.session.get(UserSessionVersion, self.id)
+        if row is None:
+            row = UserSessionVersion(user_id=self.id, version=0)
+            db.session.add(row)
+        row.version += 1
+
+    @property
+    def mfa(self):
+        return db.session.get(UserMFA, self.id) if self.id else None
+
+    @property
+    def mfa_enabled(self):
+        m = self.mfa
+        return bool(m and m.enabled_at)
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
@@ -97,6 +123,36 @@ class User(UserMixin, db.Model):
         key = cls._name_key(cls.name)
         return [n for (n,) in db.session.query(key).group_by(key)
                 .having(db.func.count(cls.id) > 1).all()]
+
+
+class UserSessionVersion(db.Model):
+    """One row per user who has signed out at least once. Its own table, not a
+    users column, because Skerry has no migration step: create_all adds a new
+    table to a live database, but never a column to an existing one."""
+    __tablename__ = "user_session_versions"
+
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    version = db.Column(db.Integer, nullable=False, default=0)
+
+
+class UserMFA(db.Model):
+    """A local account's authenticator (TOTP). See app/mfa.py.
+
+    secret_enc is the shared secret encrypted with a key derived from
+    SECRET_KEY, so a database download or backup alone does not hand over
+    anyone's second factor. Changing SECRET_KEY therefore makes every stored
+    secret unreadable; users then need an admin reset.
+    """
+    __tablename__ = "user_mfa"
+
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    secret_enc = db.Column(db.Text, nullable=False)
+    enabled_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    # The last 30-second step a code was accepted for. A code is accepted
+    # only for a later step, so one seen over a shoulder cannot be replayed.
+    last_step = db.Column(db.Integer, nullable=False, default=0)
+    # JSON list of SHA-256 hex digests of unused recovery codes.
+    recovery_hashes = db.Column(db.Text, nullable=False, default="[]")
 
 
 class Risk(db.Model):

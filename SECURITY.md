@@ -72,6 +72,16 @@ test in `tests/test_security_fixes.py`.
 - Request bodies are capped at 2 MB (`MAX_CONTENT_LENGTH`) and refused with
   413 before they are read. The database import has its own cap
   (`DB_IMPORT_MAX_BYTES`), and only for a signed-in admin *(tested)*
+- Local password accounts sign in with an authenticator code (TOTP, RFC
+  6238) as a second step, required by default. Codes are single-use; stored
+  keys are encrypted with a key derived from `SECRET_KEY`; recovery codes
+  are stored hashed and work once *(tested, and walked through in Chrome)*
+- Sign-in is throttled per client address and, for failures, per account
+  from any address *(tested)*
+- Sign-out ends the user's sessions on every device; a password change or an
+  authenticator reset does the same *(tested)*
+- Sign-ins, sign-outs, and authenticator changes write `AUDIT` lines to the
+  application log *(tested)*
 - Display names are unique. An operator's owner rights on a risk, and owner
   email, follow the owner field only when it names exactly one active user
   *(tested)*
@@ -155,9 +165,19 @@ first schema migration.
 
 ### Audit trail
 
-Database downloads and imports are recorded in the application log, not in the
-audit table, because the audit table is keyed to a risk. Keep the container
-logs if you need that record.
+Database downloads and imports, sign-ins, sign-outs, and authenticator changes
+are recorded in the application log as `AUDIT` lines, not in the audit table,
+because the audit table is keyed to a risk. Keep the container logs if you need
+that record.
+
+### Authenticator codes
+
+A six-digit code stops a stolen password. It does not stop a convincing fake
+sign-in page that relays the password and the code as they are typed; only
+phishing-resistant MFA (passkeys) does that, and SSO through Entra ID can
+require it today. The per-account throttle can be used to keep one account's
+password sign-in shut for an hour by failing on purpose. The stored keys depend
+on `SECRET_KEY`: a new key means resetting every authenticator.
 
 ### Scale
 

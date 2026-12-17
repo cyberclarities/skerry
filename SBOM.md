@@ -52,7 +52,7 @@
 | app/extensions.py | Wiring | Shared extension instances (login manager, CSRF, limiter) |
 | app/version.py | Configuration | The application version shown under the logo; `tests/test_version.py` keeps the docs in step with it |
 | app/app_settings.py | Configuration | Admin-editable settings stored in the `app_settings` table |
-| app/models.py | Data layer | SQLAlchemy ORM: User, Risk, AuditLog, TrendLog, VulnerabilityFinding, LookupItem, NISTCSFReference, RegisterSnapshot, AppSetting, TicketSend |
+| app/models.py | Data layer | SQLAlchemy ORM: User, UserSessionVersion, UserMFA, Risk, AuditLog, TrendLog, VulnerabilityFinding, LookupItem, NISTCSFReference, RegisterSnapshot, AppSetting, TicketSend |
 | app/scoring.py | Business logic | Inherent / residual score calculation, RAG thresholds, control reduction. The single source for the scoring math; `models.py` calls it |
 | app/assurance.py | Business logic | What needs attention in the register: unproven controls, reviews past due, acceptances due |
 | app/briefing.py | Business logic | The Briefing (Cyber Risk Briefing): the brief and Go deeper, built live from the register |
@@ -64,7 +64,9 @@
 | app/graph_mail.py | Notification | Microsoft Graph mail as one mailbox, app-only auth |
 | app/ticketing.py | Integration | Sends a risk to SolarWinds Service Desk by email |
 | app/decorators.py | Authorization | Role enforcement decorators, audit logging helper |
-| app/routes/auth_routes.py | Blueprint | Local auth, Azure AD OIDC login / callback, logout |
+| app/routes/auth_routes.py | Blueprint | Local auth with the authenticator step and its setup, Azure AD OIDC login / callback, logout, sign-in throttles |
+| app/routes/account_routes.py | Blueprint | Account Security: a user's own authenticator, recovery codes, moving to a new device |
+| app/mfa.py | Security | Authenticator-app (TOTP, RFC 6238) codes for local accounts on the standard library; secrets encrypted at rest; recovery codes; setup QR code |
 | app/routes/risk_routes.py | Blueprint | Risk CRUD, trend log, audit log |
 | app/routes/dashboard_routes.py | Blueprint | Dashboard |
 | app/routes/user_routes.py | Blueprint | User management (admin) |
@@ -125,7 +127,7 @@ lists them.
 
 ## 3. Direct Python Dependencies
 
-The 17 packages pinned in `requirements.txt`.
+The 19 packages pinned in `requirements.txt`.
 
 | SPDXID | PackageName | Version | License | Purpose |
 |---|---|---|---|---|
@@ -146,12 +148,14 @@ The 17 packages pinned in `requirements.txt`.
 | SPDXRef-email-validator | email-validator | 2.3.0 | Unlicense | Email address validation |
 | SPDXRef-dnspython | dnspython | 2.9.2 | ISC | DNS for email-validator; pinned directly (CVE-2026-114605 floor) |
 | SPDXRef-gunicorn | gunicorn | 26.2.0 | MIT | WSGI HTTP server |
+| SPDXRef-segno | segno | 1.6.6 | BSD-3-Clause | QR code on the authenticator setup page; pure Python, no dependencies |
+| SPDXRef-cryptography | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | Encrypts stored authenticator secrets; also required by Authlib and joserfc |
 
 ---
 
 ## 4. Transitive Python Dependencies
 
-The 24 packages pulled in by the direct dependencies above, 41 in total on Linux.
+The 23 packages pulled in by the direct dependencies above, 42 in total on Linux.
 Generated from `requirements.lock`, which pins every package with hashes; the image
 installs it with `pip install --require-hashes`, so this table is what a rebuild installs,
 not a snapshot that drifts. Licenses are each distribution's own metadata, with "BSD
@@ -167,7 +171,6 @@ only. It is not installed in the image and is not counted here.
 | cffi | 2.1.1 | MIT-0 | cryptography (on CPython) |
 | charset-normalizer | 3.5.2 | MIT | requests |
 | click | 8.5.1 | BSD-3-Clause | Flask |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | Authlib; joserfc |
 | Deprecated | 3.0.1 | MIT | limits |
 | et-xmlfile | 2.0.0 | MIT | openpyxl |
 | greenlet | 3.5.6 | MIT AND PSF-2.0 | SQLAlchemy |
@@ -252,12 +255,12 @@ separately because it changes page behavior.
 
 ## 8. License Summary
 
-Counted across every component listed in this document — 61 in total.
+Counted across every component listed in this document, 62 in total.
 
 | License | Count |
 |---|---|
 | MIT | 26 |
-| BSD-3-Clause | 15 |
+| BSD-3-Clause | 16 |
 | Apache-2.0 | 3 |
 | BSD-2-Clause | 2 |
 | PSF-2.0 | 2 |
@@ -336,6 +339,7 @@ and are invisible to container image scanners. Track them separately.
 | 2026-11-09 | Release 1.8, from the 2026-11-06 dependency review. Authlib 1.9.5, gunicorn 26.2.0, dnspython 2.9.2, SQLAlchemy 2.0.57, Flask-Limiter 4.1.1, docxtpl 0.20.2, APScheduler 3.11.3, WTForms 3.3.2, Flask-WTF 1.3.0, requests 2.34.2, email-validator 2.3.0, python-dotenv 1.2.4. Eight packages left the image (rich, markdown-it-py, mdurl, Pygments, pytz, six, docxcompose, babel); joserfc, which Authlib needs, was missing and is added. Added `requirements.lock`; section 4 is now generated from it. Images pinned to `python:3.12-alpine3.24` and `caddy:2.11-alpine`; Alpine 3.21, recorded here before, is out of support. Bootstrap 5.3.8, Bootstrap Icons 1.13.2, Chart.js 4.6.1. Added `scripts/upgrade.sh`. The scan commands use the image name Compose gives a `skerry` folder. |
 | 2026-11-24 | Skerry's own license changed from MIT to PolyForm-Noncommercial-1.0.0, with commercial use under a separate paid license (`COMMERCIAL.md`). No dependency change. |
 | 2026-12-17 | Application components table brought up to date: added the Splashtop, Jamf, briefing, assurance, snapshot, mail, ticketing, settings, and vulnerability report modules, the templates folder, and the SBOM build script and hook, none of which were listed. Added `tests/test_sbom.py` so the table cannot fall behind again. No dependency change. |
+| 2026-12-17 | Authenticator sign-in for local accounts (REVIEW-2026-12-17.md 2.3). Added segno 1.6.6 (BSD-3-Clause, no dependencies) for the setup QR code. cryptography 50.0.2, already in the image through Authlib, is now pinned directly because `app/mfa.py` uses it; it moves from section 4 to section 3. No other package changed in `requirements.lock`. Added `app/mfa.py` and `app/routes/account_routes.py`. |
 ---
 
 *A machine-readable SPDX 2.3 JSON version of this document is kept at

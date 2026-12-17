@@ -25,3 +25,9 @@ email-validator==2.3.0
 # CVE-2026-114605 cannot slip on a re-resolve.
 dnspython==2.9.2
 gunicorn==26.2.0
+# Authenticator QR codes on the setup page (app/mfa.py). Pure Python, no
+# dependencies of its own.
+segno==1.6.6
+# Already in the image through Authlib. Pinned directly because app/mfa.py
+# imports it to encrypt authenticator secrets.
+cryptography==50.0.2

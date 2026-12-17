@@ -79,6 +79,15 @@ class Config:
 
     # ── Login throttling ─────────────────────────────────────────────────────
     LOGIN_RATE_LIMIT = os.environ.get("LOGIN_RATE_LIMIT", "10 per 15 minutes")
+    # Failed sign-in steps allowed per account, from any number of addresses:
+    # wrong passwords and wrong codes together. Successes do not count.
+    LOGIN_USER_RATE_LIMIT = os.environ.get("LOGIN_USER_RATE_LIMIT", "20 per hour")
+
+    # Local password accounts must use an authenticator app (TOTP) as a
+    # second step. Anyone without one sets it up at their next sign-in. SSO
+    # accounts are not affected; their identity provider handles MFA. Set
+    # false to make it optional (each user can still turn it on).
+    LOCAL_MFA_REQUIRED = _flag("LOCAL_MFA_REQUIRED", "true")
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
 
     # Risk scoring thresholds

@@ -1,0 +1,17 @@
+{% extends "auth/_card.html" %}
+{% block title %}Recovery codes{% endblock %}
+{% block card %}
+<h6 class="fw-semibold">{{ "Authenticator set up." if first_time else "New recovery codes" }}</h6>
+<p class="small text-muted">
+  Save these recovery codes somewhere safe, away from your phone: a password
+  manager, or printed and locked up. Each one signs you in once if you lose
+  the phone. They are shown only now.
+  {% if not first_time %}Any recovery codes you had before no longer work.{% endif %}
+</p>
+<div class="row g-2 mb-3">
+  {% for c in codes %}
+  <div class="col-6 text-center"><span class="recovery">{{ c }}</span></div>
+  {% endfor %}
+</div>
+<a href="{{ next_page }}" class="btn btn-primary w-100">I have saved them. Continue</a>
+{% endblock %}

@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "skerry-1.11.2",
-  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-020c89cb-b99d-47f7-abcd-c3f7191f665e",
+  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-0b2765a4-f667-4b6c-a0bd-c8bfe8fd8bb5",
   "creationInfo": {
-    "created": "2026-12-11T19:50:38Z",
+    "created": "2026-12-17T20:35:24Z",
     "creators": [
       "Organization: CyberClarities",
       "Tool: skerry-build_spdx_sbom"
@@ -718,6 +718,26 @@
       "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
     },
     {
+      "SPDXID": "SPDXRef-PyPI-segno",
+      "name": "segno",
+      "downloadLocation": "https://pypi.org/project/segno/1.6.6/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.6.6",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/segno@1.6.6"
+        }
+      ],
+      "comment": "Pinned in requirements.lock with 2 sha256 distribution hashes; installed with pip --require-hashes."
+    },
+    {
       "SPDXID": "SPDXRef-PyPI-sqlalchemy",
       "name": "SQLAlchemy",
       "downloadLocation": "https://pypi.org/project/sqlalchemy/2.0.57/",
@@ -1232,6 +1252,11 @@
       "relatedSpdxElement": "SPDXRef-PyPI-cryptography"
     },
     {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-cryptography"
+    },
+    {
       "spdxElementId": "SPDXRef-PyPI-limits",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-deprecated"
@@ -1420,6 +1445,11 @@
       "spdxElementId": "SPDXRef-Package-skerry",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-PyPI-requests"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-skerry",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyPI-segno"
     },
     {
       "spdxElementId": "SPDXRef-PyPI-flask-sqlalchemy",

@@ -397,3 +397,432 @@ def test_2_6_forwarded_host_does_not_reach_the_sso_redirect_uri(monkeypatch):
     c.get("/auth/oidc/login", base_url="https://skerry.example.org",
           headers={"X-Forwarded-Host": "evil.example", "X-Forwarded-Proto": "https"})
     assert captured["uri"].startswith("https://skerry.example.org/"), captured
+
+
+# -- 2.3 Sign-in hardening ------------------------------------------------------
+
+# ADMIN_PASSWORD length
+
+def test_2_3_short_admin_password_refuses_to_start():
+    with pytest.raises(RuntimeError, match="12 characters"):
+        _make_app(ADMIN_PASSWORD="short-pw")
+
+
+# Per-account throttle
+
+def _throttled_app(**kw):
+    return _make_app(RATELIMIT_ENABLED=True, LOGIN_RATE_LIMIT="1000 per minute",
+                     LOGIN_USER_RATE_LIMIT="3 per hour", **kw)
+
+
+def test_2_3_failures_on_one_account_from_many_addresses_are_throttled():
+    app = _throttled_app()
+    _make_operator(app, "victim1")
+    codes = []
+    for i in range(5):
+        c = app.test_client()
+        r = c.post("/login", data={"username": "victim1", "password": "wrong"},
+                   environ_base={"REMOTE_ADDR": f"10.0.0.{i + 1}"})
+        codes.append(r.status_code)
+    assert codes[:3] == [200, 200, 200] and codes[3] == 429, codes
+
+
+def test_2_3_successful_sign_ins_do_not_count():
+    app = _throttled_app()
+    _make_operator(app, "busy1")
+    for _ in range(5):
+        r = app.test_client().post("/login", data={"username": "busy1",
+                                                   "password": OPERATOR_PW})
+        assert r.status_code == 302
+
+
+def test_2_3_one_accounts_failures_do_not_throttle_another():
+    app = _throttled_app()
+    _make_operator(app, "noisy1")
+    _make_operator(app, "quiet1", name="Quiet One")
+    for _ in range(4):
+        app.test_client().post("/login", data={"username": "noisy1", "password": "x"})
+    r = app.test_client().post("/login", data={"username": "quiet1", "password": OPERATOR_PW})
+    assert r.status_code == 302
+
+
+# Session counter
+
+def test_2_3_sign_out_ends_a_copied_session():
+    app = _make_app()
+    a = app.test_client()
+    _login(a)
+    b = app.test_client()
+    b.set_cookie("skerry_session", a.get_cookie("skerry_session").value)
+    assert b.get("/dashboard").status_code == 200
+    a.post("/logout")
+    assert b.get("/dashboard").status_code == 302
+
+
+# Flask-Login 0.6.3 calls datetime.utcnow() when it sets a remember cookie,
+# which Python 3.12 deprecates. Its code, not Skerry's; a warning only.
+@pytest.mark.filterwarnings("ignore:datetime.datetime.utcnow:DeprecationWarning")
+def test_2_3_sign_out_ends_a_copied_remember_cookie():
+    app = _make_app()
+    a = app.test_client()
+    a.post("/login", data={"username": "admin", "password": __import__(
+        "test_security_fixes").ADMIN_PW, "remember": "on"})
+    remember = a.get_cookie("skerry_remember").value
+    b = app.test_client()
+    b.set_cookie("skerry_remember", remember)
+    assert b.get("/dashboard").status_code == 200
+    a.post("/logout")
+    c = app.test_client()
+    c.set_cookie("skerry_remember", remember)
+    assert c.get("/dashboard").status_code == 302
+
+
+def test_2_3_cookies_from_before_the_counter_still_work():
+    from app.models import User
+    app = _make_app()
+    c = app.test_client()
+    with app.app_context():
+        u = User.query.filter_by(username="admin").first()
+        old_style = f"{u.id}:{u.session_stamp()}"
+    with c.session_transaction() as s:
+        s["_user_id"] = old_style
+        s["_fresh"] = True
+    assert c.get("/dashboard").status_code == 200
+
+
+def test_2_3_signing_out_twice_from_two_sessions_is_harmless():
+    app = _make_app()
+    a, b = app.test_client(), app.test_client()
+    _login(a)
+    _login(b)
+    a.post("/logout")
+    assert b.get("/dashboard").status_code == 302
+    _login(b)
+    assert b.get("/dashboard").status_code == 200
+
+
+# TOTP core
+
+def test_2_3_totp_matches_rfc_6238_test_vectors():
+    import base64
+    from app import mfa
+    secret = base64.b32encode(b"12345678901234567890").decode()
+    for t, want in ((59, "94287082"), (1111111109, "07081804"),
+                    (1111111111, "14050471"), (1234567890, "89005924"),
+                    (2000000000, "69279037"), (20000000000, "65353130")):
+        assert mfa.code_at(secret, t // 30, digits=8) == want, t
+
+
+def test_2_3_a_code_is_accepted_once_and_only_nearby():
+    from app import mfa
+    secret = mfa.new_secret()
+    now = 1_800_000_000
+    step = mfa.current_step(now)
+    code = mfa.code_at(secret, step)
+    assert mfa.matching_step(secret, code, now=now) == step
+    assert mfa.matching_step(secret, code, after_step=step, now=now) is None
+    assert mfa.matching_step(secret, mfa.code_at(secret, step - 1), now=now) == step - 1
+    assert mfa.matching_step(secret, mfa.code_at(secret, step - 3), now=now) is None
+    assert mfa.matching_step(secret, "12345", now=now) is None
+
+
+# MFA sign-in flow
+
+class _Clock:
+    """Moves mfa's clock in whole 30-second steps, so each test code is new."""
+    def __init__(self, monkeypatch):
+        import app.mfa as m
+        self.t = 1_800_000_000.0
+        monkeypatch.setattr(m.time, "time", lambda: self.t)
+
+    def tick(self):
+        self.t += 30
+
+
+def _mfa_app(**kw):
+    return _make_app(LOCAL_MFA_REQUIRED=True, **kw)
+
+
+def _setup_secret(c):
+    with c.session_transaction() as s:
+        return s["mfa_setup"]["secret"]
+
+
+def _enroll(app, c, clock, username="op"):
+    """Password, then the forced setup. Returns (secret, recovery codes)."""
+    import re
+    from app import mfa
+    r = c.post("/login", data={"username": username, "password": OPERATOR_PW})
+    assert r.headers["Location"].endswith("/login/mfa/setup")
+    page = c.get("/login/mfa/setup")
+    assert page.status_code == 200 and b'src="data:image/svg+xml' in page.data
+    secret = _setup_secret(c)
+    r = c.post("/login/mfa/setup",
+               data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 200 and b"recovery codes" in r.data
+    codes = re.findall(rb'<span class="recovery">([a-z0-9-]+)</span>', r.data)
+    assert len(codes) == 10
+    return secret, [x.decode() for x in codes]
+
+
+def test_2_3_required_mfa_forces_setup_before_any_page(monkeypatch):
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    c = app.test_client()
+    c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    assert c.get("/dashboard").status_code == 302     # password alone is not in
+    _enroll(app, app.test_client(), clock)
+
+
+def test_2_3_setup_signs_in_and_stores_the_secret_encrypted(monkeypatch):
+    from app.models import User, UserMFA, db
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    op_id = _make_operator(app)
+    c = app.test_client()
+    secret, _ = _enroll(app, c, clock)
+    assert c.get("/dashboard").status_code == 200
+    with app.app_context():
+        rec = db.session.get(UserMFA, op_id)
+        assert secret not in rec.secret_enc
+        assert db.session.get(User, op_id).mfa_enabled
+
+
+def test_2_3_enrolled_sign_in_needs_a_fresh_code(monkeypatch, caplog):
+    from app import mfa
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    secret, _ = _enroll(app, app.test_client(), clock)
+
+    c = app.test_client()
+    r = c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    assert r.headers["Location"].endswith("/login/mfa")
+    # The code used for setup, same step: refused as a replay.
+    r = c.post("/login/mfa", data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 200 and c.get("/dashboard").status_code == 302
+    r = c.post("/login/mfa", data={"code": "000000"})
+    assert r.status_code == 200
+    clock.tick()
+    caplog.set_level("INFO")
+    r = c.post("/login/mfa", data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 302
+    assert c.get("/dashboard").status_code == 200
+    assert any("AUDIT sign-in by op" in m and "local password + totp" in m
+               for m in (x.getMessage() for x in caplog.records))
+
+
+def test_2_3_recovery_code_works_once(monkeypatch):
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    _, codes = _enroll(app, app.test_client(), clock)
+    for expect in (302, 200):
+        c = app.test_client()
+        c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+        r = c.post("/login/mfa", data={"code": codes[0].upper()})
+        assert r.status_code == expect
+
+
+def test_2_3_code_step_times_out(monkeypatch):
+    import app.routes.auth_routes as ar
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    secret, _ = _enroll(app, app.test_client(), clock)
+    c = app.test_client()
+    c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    real = ar.time.time
+    monkeypatch.setattr(ar.time, "time", lambda: real() + ar.PENDING_SECONDS + 5)
+    r = c.get("/login/mfa")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+
+
+def test_2_3_password_change_mid_step_voids_it(monkeypatch):
+    from app import mfa
+    from app.models import User, db
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    op_id = _make_operator(app)
+    secret, _ = _enroll(app, app.test_client(), clock)
+    c = app.test_client()
+    c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    with app.app_context():
+        db.session.get(User, op_id).set_password("A-new-password-99")
+        db.session.commit()
+    clock.tick()
+    r = c.post("/login/mfa", data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+    assert c.get("/dashboard").status_code == 302
+
+
+def test_2_3_optional_mode_leaves_unenrolled_users_alone():
+    app = _make_app(LOCAL_MFA_REQUIRED=False)
+    _make_operator(app)
+    r = app.test_client().post("/login", data={"username": "op", "password": OPERATOR_PW})
+    assert r.headers["Location"].endswith("/dashboard")
+
+
+def test_2_3_sso_sign_in_is_not_asked_for_a_code():
+    app = _mfa_app()
+    r = _oidc_login(app, {"sub": "s-mfa", "email": "sso@example.org",
+                          "email_verified": True, "name": "Sso User"})
+    assert "/login" not in r.headers["Location"]
+
+
+def test_2_3_new_secret_key_makes_the_stored_secret_unreadable(monkeypatch):
+    from app import mfa
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    secret, _ = _enroll(app, app.test_client(), clock)
+    app.config["SECRET_KEY"] = "a-different-key-" + "k" * 40
+    c = app.test_client()
+    c.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    clock.tick()
+    r = c.post("/login/mfa", data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 200 and b"administrator to reset" in r.data
+
+
+def test_2_3_admin_reset_removes_the_authenticator_and_ends_sessions(monkeypatch):
+    from app.models import UserMFA, db
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    op_id = _make_operator(app)
+    op = app.test_client()
+    _enroll(app, op, clock)
+    assert op.get("/dashboard").status_code == 200
+
+    admin_app_client = app.test_client()
+    # The admin is a local account too, so it enrolls first.
+    from test_security_fixes import ADMIN_PW
+    from app import mfa
+    admin_app_client.post("/login", data={"username": "admin", "password": ADMIN_PW})
+    admin_app_client.get("/login/mfa/setup")
+    s = _setup_secret(admin_app_client)
+    admin_app_client.post("/login/mfa/setup", data={"code": mfa.code_at(s, mfa.current_step())})
+
+    r = admin_app_client.post(f"/users/{op_id}/mfa/reset")
+    assert r.status_code == 302
+    with app.app_context():
+        assert db.session.get(UserMFA, op_id) is None
+    assert op.get("/dashboard").status_code == 302
+
+
+def test_2_3_operator_cannot_reset_anyone(monkeypatch):
+    app = _make_app()
+    op_id = _make_operator(app)
+    c = app.test_client()
+    _login(c, "op", OPERATOR_PW)
+    assert c.post(f"/users/{op_id}/mfa/reset").status_code == 403
+
+
+def test_2_3_command_line_reset(monkeypatch):
+    from app.models import UserMFA, db
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    op_id = _make_operator(app)
+    _enroll(app, app.test_client(), clock)
+    out = app.test_cli_runner().invoke(args=["reset-mfa", "OP"])
+    assert out.exit_code == 0, out.output
+    with app.app_context():
+        assert db.session.get(UserMFA, op_id) is None
+    bad = app.test_cli_runner().invoke(args=["reset-mfa", "nobody"])
+    assert bad.exit_code != 0
+
+
+# Account Security page
+
+def test_2_3_new_recovery_codes_need_a_current_code(monkeypatch):
+    from app import mfa
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    c = app.test_client()
+    secret, old = _enroll(app, c, clock)
+    r = c.post("/account/security/recovery-codes", data={"code": "000000"})
+    assert r.status_code == 200 and b"did not match" in r.data
+    clock.tick()
+    r = c.post("/account/security/recovery-codes",
+               data={"code": mfa.code_at(secret, mfa.current_step())})
+    assert r.status_code == 200 and b"no longer work" in r.data
+    # An old recovery code is now dead.
+    d = app.test_client()
+    d.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    assert d.post("/login/mfa", data={"code": old[1]}).status_code == 200
+
+
+def test_2_3_move_to_a_new_device(monkeypatch):
+    from app import mfa
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    c = app.test_client()
+    old_secret, _ = _enroll(app, c, clock)
+    clock.tick()
+    r = c.post("/account/security/replace",
+               data={"code": mfa.code_at(old_secret, mfa.current_step())})
+    assert r.headers["Location"].endswith("/login/mfa/setup")
+    c.get("/login/mfa/setup")
+    new_secret = _setup_secret(c)
+    assert new_secret != old_secret
+    clock.tick()
+    r = c.post("/login/mfa/setup", data={"code": mfa.code_at(new_secret, mfa.current_step())})
+    assert r.status_code == 200
+    # The new phone signs in; the old one does not.
+    clock.tick()
+    d = app.test_client()
+    d.post("/login", data={"username": "op", "password": OPERATOR_PW})
+    assert d.post("/login/mfa", data={"code": mfa.code_at(old_secret, mfa.current_step())}).status_code == 200
+    assert d.post("/login/mfa", data={"code": mfa.code_at(new_secret, mfa.current_step())}).status_code == 302
+
+
+def test_2_3_signed_in_user_cannot_replace_without_proving_the_old_one(monkeypatch):
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    c = app.test_client()
+    _enroll(app, c, clock)
+    r = c.get("/login/mfa/setup")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/account/security")
+
+
+def test_2_3_turn_off_is_refused_when_required(monkeypatch):
+    from app import mfa
+    clock = _Clock(monkeypatch)
+    app = _mfa_app()
+    _make_operator(app)
+    c = app.test_client()
+    secret, _ = _enroll(app, c, clock)
+    clock.tick()
+    c.post("/account/security/turn-off", data={"code": mfa.code_at(secret, mfa.current_step())})
+    from app.models import User
+    with app.app_context():
+        assert User.query.filter_by(username="op").first().mfa_enabled
+
+
+def test_2_3_turn_off_works_when_optional(monkeypatch):
+    from app import mfa
+    from app.models import User
+    clock = _Clock(monkeypatch)
+    app = _make_app(LOCAL_MFA_REQUIRED=False)
+    _make_operator(app)
+    c = app.test_client()
+    _login(c, "op", OPERATOR_PW)
+    c.get("/login/mfa/setup")
+    secret = _setup_secret(c)
+    c.post("/login/mfa/setup", data={"code": mfa.code_at(secret, mfa.current_step())})
+    clock.tick()
+    c.post("/account/security/turn-off", data={"code": mfa.code_at(secret, mfa.current_step())})
+    with app.app_context():
+        assert not User.query.filter_by(username="op").first().mfa_enabled
+
+
+def test_2_3_pages_render(monkeypatch):
+    app = _make_app()
+    c = app.test_client()
+    _login(c)
+    assert c.get("/account/security").status_code == 200
+    users = c.get("/users/")
+    assert b"No MFA" in users.data

@@ -39,7 +39,32 @@ kept in `app/version.py`; see that file for how to release a new one.
   not bring register pages back. Static files still cache.
 - **X-Forwarded-Host is no longer trusted.** Nothing used it; Caddy and Stile
   both pass the browser's `Host` through.
-- No database changes. Pull the code and restart.
+- **Authenticator sign-in for local accounts.** Password sign-in now takes a
+  six-digit code from an authenticator app. A local user without one sets
+  it up at their next sign-in: scan a QR code, confirm a code, save ten
+  recovery codes. **Account security** in the sidebar makes new recovery
+  codes and moves the authenticator to a new phone. Admins reset a lost one
+  from the Users page, or from the host with `flask --app run reset-mfa`.
+  SSO sign-in is unchanged. `LOCAL_MFA_REQUIRED=false` makes it optional.
+- **Sign-out ends every session.** Signing out ends the user's sessions on
+  every device, a copied cookie included, instead of only clearing the
+  browser it was clicked in.
+- **Per-account sign-in limit.** Besides the per-address limit, 20 failures
+  per hour on one account, from any addresses, wrong passwords and codes
+  together (`LOGIN_USER_RATE_LIMIT`). Successes do not count.
+- **`ADMIN_PASSWORD` under 12 characters is refused** at startup, the same
+  floor as every password set in the app.
+- **Database download no longer times out, or freezes the app.** The one
+  Gunicorn worker now serves requests on four threads (`GUNICORN_THREADS`).
+  Before, a download to a slow browser, or one left on its Save dialog,
+  held the only worker: nobody else got a page, and after
+  `GUNICORN_TIMEOUT` the worker was killed with the download half sent
+  (`WORKER TIMEOUT` in the log). Behind Stile it was the default, since
+  Stile streams large responses instead of spooling them to disk.
+- **The sidebar scrolls.** On a window shorter than the menu, Sign out sat
+  below the bottom edge where it could not be reached.
+- Two new tables, `user_mfa` and `user_session_versions`, created at
+  startup. One new package, segno, for the QR code.
 
 ### Vulnerability reports (new)
 - **Remediation Leverage.** Open Spotlight findings grouped by the fix that
@@ -152,7 +177,18 @@ kept in `app/version.py`; see that file for how to release a new one.
 - If Sync history shows runs stopped at 200,000, the first complete run
   closes every finding patched since in one night, and flips the elevated
   ones to Remediated. Tell the risk owners first.
-- Rebuild: `docker compose up -d --build`. No database change.
+- **Every local password account is asked to set up an authenticator app at
+  its next sign-in, the admin included.** Have a phone with Microsoft
+  Authenticator, Google Authenticator, or a password manager that does
+  codes ready before you upgrade, and tell local users it is coming. SSO
+  users see no change. To roll it out later, set `LOCAL_MFA_REQUIRED=false`
+  in `.env` first; users can still turn it on from Account security.
+- Keep `SECRET_KEY` as it is. It now also unlocks the stored authenticator
+  keys; a new one means resetting every user's authenticator.
+- If you set `ADMIN_PASSWORD` in `.env`, it must be 12 characters or more,
+  or the app will not start.
+- Rebuild: `docker compose up -d --build`. The new tables are created at
+  startup; no other database change.
 
 ## 1.11.2 (2026-12-01)
 

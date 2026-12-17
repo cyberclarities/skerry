@@ -26,7 +26,11 @@
     /* Sidebar */
     #sidebar {
       width: var(--sidebar-width);
-      min-height: 100vh;
+      /* Fixed height that scrolls, not min-height: a fixed sidebar taller
+         than the window cannot be scrolled, and on a short window Sign out
+         sat below the bottom edge where nothing could reach it. */
+      height: 100vh;
+      overflow-y: auto;
       background: var(--sidebar-bg);
       position: fixed;
       top: 0; left: 0;
@@ -287,6 +291,9 @@
   <div class="user-footer">
     <div><strong>{{ current_user.name }}</strong></div>
     <div>{{ current_user.role | capitalize }}</div>
+    <a href="{{ url_for('account.security') }}" class="text-warning text-decoration-none small d-block">
+      <i class="bi bi-shield-lock"></i> Account security
+    </a>
     <form method="POST" action="{{ url_for('auth.logout') }}" class="d-inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-link p-0 text-warning text-decoration-none small border-0">

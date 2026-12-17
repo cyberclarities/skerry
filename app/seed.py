@@ -177,6 +177,13 @@ def seed_admin(db, User, app):
     # not set, generate a strong one and print it once to the startup log so the
     # operator can retrieve it and change it — nobody inherits a known secret.
     password = app.config.get("ADMIN_PASSWORD") or ""
+    # The same floor as every password set in the app. A short one here would
+    # be the one account that skipped it, and it is the admin.
+    if password and len(password) < 12:
+        raise RuntimeError(
+            "ADMIN_PASSWORD is shorter than 12 characters. Set a longer one in "
+            ".env, or leave it blank and a strong one is generated and printed "
+            "once to the startup log.")
     generated = False
     if not password:
         password = secrets.token_urlsafe(18)

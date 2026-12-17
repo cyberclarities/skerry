@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Account Security{% endblock %}
+{% block breadcrumb %}Account Security{% endblock %}
+{% block content %}
+<h5 class="mb-3"><i class="bi bi-shield-lock"></i> Account Security</h5>
+
+{% if not user.password_hash %}
+<div class="card shadow-sm"><div class="card-body small">
+  You sign in through SSO. Multi-factor sign-in is handled by your identity
+  provider, not here.
+</div></div>
+{% elif not record %}
+<div class="card shadow-sm"><div class="card-body small">
+  <p class="mb-2"><span class="badge bg-warning text-dark">No authenticator</span></p>
+  <p>
+    Your password is the only thing protecting this account.
+    {% if required %}This server requires an authenticator; you will be asked to
+    set one up at your next sign-in, or you can do it now.{% else %}Add a code
+    from an authenticator app as a second step.{% endif %}
+  </p>
+  <a href="{{ url_for('auth.mfa_setup') }}" class="btn btn-sm btn-primary">Set up an authenticator</a>
+</div></div>
+{% else %}
+<div class="card shadow-sm mb-3"><div class="card-body small">
+  <p class="mb-2"><span class="badge bg-success">Authenticator on</span>
+    <span class="text-muted ms-2">since {{ record.enabled_at.strftime('%Y-%m-%d') if record.enabled_at else "unknown" }}</span></p>
+  <p class="mb-0">
+    {{ left }} recovery code{{ "" if left == 1 else "s" }} left.
+    {% if left < 3 %}<strong>Make new ones before you run out.</strong>{% endif %}
+  </p>
+</div></div>
+
+<div class="card shadow-sm"><div class="card-body small">
+  <p>Each of these asks for the current code from your authenticator app.</p>
+  <form method="POST" class="row g-2 align-items-end" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-auto">
+      <label for="code" class="form-label fw-semibold mb-1">Current code</label>
+      <input type="text" id="code" name="code" class="form-control form-control-sm"
+             inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-sm btn-outline-primary"
+              formaction="{{ url_for('account.new_recovery_codes') }}">New recovery codes</button>
+      <button type="submit" class="btn btn-sm btn-outline-primary"
+              formaction="{{ url_for('account.replace') }}">Move to a new device</button>
+      {% if not required %}
+      <button type="submit" class="btn btn-sm btn-outline-danger"
+              formaction="{{ url_for('account.turn_off') }}"
+              data-confirm="Remove your authenticator? Sign-in will take your password only.">Turn off</button>
+      {% endif %}
+    </div>
+  </form>
+  <p class="text-muted mt-3 mb-0">
+    Lost the phone and out of recovery codes? An administrator can reset your
+    authenticator from the Users page.
+  </p>
+</div></div>
+{% endif %}
+{% endblock %}

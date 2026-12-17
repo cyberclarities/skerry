@@ -57,7 +57,13 @@ On first visit from a new workstation, the browser may show a security certifica
 
 Enter your username and password and click **Sign In**. Your username is lowercase with no spaces. It was set by an administrator when your account was created.
 
-If you have forgotten your password, contact your administrator. There is no self-service reset.
+Skerry then asks for the six-digit code from your authenticator app. The first time, it walks you through setting one up instead: install Microsoft Authenticator, Google Authenticator, or use 1Password or a similar password manager, scan the code on the screen, and type in the code the app shows. You then get ten recovery codes. Save them somewhere safe, away from your phone; each one gets you in once if the phone is lost or broken. They are shown only once.
+
+**Account security**, at the bottom of the sidebar, shows how many recovery codes you have left, makes a new set, and moves your authenticator to a new phone. Each of these asks for a current code first.
+
+If you have forgotten your password, or lost your phone and your recovery codes, contact your administrator. There is no self-service reset.
+
+**Sign out** signs you out everywhere you are signed in, not only in this browser.
 
 ### SSO Login (if configured)
 

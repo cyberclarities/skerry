@@ -132,6 +132,27 @@ def edit_user(user_id):
     return redirect(url_for("users.manage"))
 
 
+@users_bp.route("/<int:user_id>/mfa/reset", methods=["POST"])
+@admin_required
+def reset_mfa(user_id):
+    """Remove a user's authenticator: a lost phone, or a SECRET_KEY change.
+    Their sessions end too, and they set up a new one at next sign-in."""
+    from app.models import UserMFA
+    user = db.get_or_404(User, user_id)
+    record = db.session.get(UserMFA, user.id)
+    if record is not None:
+        db.session.delete(record)
+    user.end_sessions()
+    db.session.commit()
+    current_app.logger.warning(
+        "AUDIT MFA reset for %s (user id %s) by %s (user id %s) from %s",
+        user.username or user.email, user.id,
+        current_user.username or current_user.email, current_user.id, request.remote_addr)
+    flash(f"Authenticator removed for {user.name}. They set one up at their next "
+          "password sign-in, and their open sessions have ended.", "warning")
+    return redirect(url_for("users.manage"))
+
+
 @users_bp.route("/<int:user_id>/delete", methods=["POST"])
 @admin_required
 def delete_user(user_id):

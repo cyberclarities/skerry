@@ -1,11 +1,13 @@
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from flask import (Blueprint, render_template, redirect, url_for,
-                   request, flash, current_app)
+                   request, flash, current_app, session)
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.models import db, User
+from app import mfa
+from app.models import db, User, UserMFA
 from app.extensions import limiter
 
 auth_bp = Blueprint("auth", __name__)
@@ -32,12 +34,82 @@ def _safe_next(next_url, fallback=None):
     return next_url
 
 
+# -- Throttles ------------------------------------------------------------------
+# Two limits on every sign-in step. Per client address, every attempt counts
+# (LOGIN_RATE_LIMIT). Per account, only failures count, shared across the
+# password step, the code step, and the code checks on the account page
+# (LOGIN_USER_RATE_LIMIT): guesses spread across many addresses at one
+# account are slowed down too. The cost is that someone can hold one
+# account's sign-in shut for the window by failing on purpose; SSO is
+# unaffected, and a restart clears the counts. REVIEW-2026-12-17.md 2.3.
+
+def _account_key():
+    pending = session.get("mfa_pending") or {}
+    if request.endpoint in ("auth.mfa_verify", "auth.mfa_setup") and pending.get("username"):
+        name = pending["username"]
+    elif request.blueprint == "account" and current_user.is_authenticated:
+        name = current_user.username or current_user.email
+    else:
+        name = request.form.get("username", "").strip().lower()
+    return f"login-user:{name or request.remote_addr}"
+
+
+def _failed(response):
+    # Every failure re-renders its page (200). Success and "start over" are
+    # redirects; a throttled request is a 429.
+    return response.status_code == 200
+
+
+def _ip_limit():
+    return current_app.config["LOGIN_RATE_LIMIT"]
+
+
+def _account_limit():
+    return current_app.config["LOGIN_USER_RATE_LIMIT"]
+
+
+def account_throttled(f):
+    """Both sign-in throttles, for a view that checks a password or a code."""
+    f = limiter.shared_limit(_account_limit, scope="login-user", key_func=_account_key,
+                             methods=["POST"], deduct_when=_failed,
+                             error_message="Too many sign-in attempts.")(f)
+    return limiter.limit(_ip_limit, methods=["POST"],
+                         error_message="Too many sign-in attempts.")(f)
+
+
+# -- Password step --------------------------------------------------------------
+
+PENDING_SECONDS = 300
+
+
+def _mfa_needed(user):
+    return bool(current_app.config.get("LOCAL_MFA_REQUIRED")) or user.mfa_enabled
+
+
+def _finish_login(user, remember, detail):
+    user.last_login = datetime.now(timezone.utc)
+    db.session.commit()
+    login_user(user, remember=remember)
+    _audit("sign-in", user, detail)
+
+
+def _pending_user():
+    """The account that has passed the password step and owes a code, or
+    None. The marker lives five minutes, and dies if the password, the
+    session version, or the active flag changed in the meantime."""
+    p = session.get("mfa_pending")
+    if not p:
+        return None
+    user = db.session.get(User, p.get("uid") or 0)
+    fresh = time.time() - p.get("at", 0) <= PENDING_SECONDS
+    if not fresh or user is None or not user.is_active or user.get_id() != p.get("id"):
+        session.pop("mfa_pending", None)
+        return None
+    return user
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
-@limiter.limit(
-    lambda: current_app.config["LOGIN_RATE_LIMIT"],
-    methods=["POST"],
-    error_message="Too many sign-in attempts.",
-)
+@account_throttled
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.index"))
@@ -51,11 +123,17 @@ def login():
         if not (user and user.password_hash):
             check_password_hash(_DUMMY_HASH, password)
         elif user.check_password(password):
-            user.last_login = datetime.now(timezone.utc)
-            db.session.commit()
-            login_user(user, remember=remember)
-            _audit("sign-in", user, "local password")
             next_page = _safe_next(request.args.get("next", ""))
+            if _mfa_needed(user):
+                # Not signed in yet. The password is proven; the code is owed.
+                session["mfa_pending"] = {
+                    "uid": user.id, "id": user.get_id(), "username": username,
+                    "remember": remember, "next": next_page, "at": int(time.time()),
+                }
+                session.pop("mfa_setup", None)
+                return redirect(url_for("auth.mfa_verify" if user.mfa_enabled
+                                        else "auth.mfa_setup"))
+            _finish_login(user, remember, "local password")
             return redirect(next_page)
 
         current_app.logger.warning(
@@ -66,10 +144,130 @@ def login():
     return render_template("login.html")
 
 
+# -- Code step --------------------------------------------------------------------
+
+@auth_bp.route("/login/mfa", methods=["GET", "POST"])
+@account_throttled
+def mfa_verify():
+    user = _pending_user()
+    if user is None:
+        flash("Sign in again; that step timed out.", "warning")
+        return redirect(url_for("auth.login"))
+    if not user.mfa_enabled:
+        return redirect(url_for("auth.mfa_setup"))
+
+    if request.method == "POST":
+        record = user.mfa
+        try:
+            how = mfa.verify(record, request.form.get("code", ""))
+        except mfa.SecretUnreadable:
+            current_app.logger.error(
+                "MFA secret for %s cannot be decrypted; SECRET_KEY has changed since "
+                "it was set up. Reset it on the Users page or with "
+                "`flask --app run reset-mfa %s`.", user.username, user.username)
+            flash("Your authenticator cannot be checked on this server. Ask an "
+                  "administrator to reset it.", "danger")
+            return render_template("auth/mfa_verify.html", user=user)
+        if how:
+            p = session.pop("mfa_pending")
+            _finish_login(user, p.get("remember"), f"local password + {how}")
+            if how == "recovery":
+                left = mfa.recovery_left(record)
+                flash(f"Signed in with a recovery code. {left} left. If you have "
+                      "lost your authenticator, set up a new one under Account "
+                      "Security.", "warning")
+            return redirect(p.get("next") or url_for("dashboard.index"))
+        current_app.logger.warning(
+            "Failed MFA code for username=%r from %s", user.username, request.remote_addr)
+        flash("That code did not match. Use the newest code from your app.", "danger")
+
+    return render_template("auth/mfa_verify.html", user=user)
+
+
+@auth_bp.route("/login/mfa/cancel")
+def mfa_cancel():
+    session.pop("mfa_pending", None)
+    session.pop("mfa_setup", None)
+    return redirect(url_for("auth.login"))
+
+
+# -- Setting up an authenticator --------------------------------------------------
+
+def _setup_subject():
+    """Who is setting up: an account mid sign-in that has no authenticator
+    yet, or a signed-in local user who has none, or who proved their current
+    one on the account page to move to a new device."""
+    pending = _pending_user()
+    if pending is not None:
+        return pending, True
+    if current_user.is_authenticated and current_user.password_hash:
+        user = db.session.get(User, current_user.id)
+        if not user.mfa_enabled or session.get("mfa_replace") == user.id:
+            return user, False
+    return None, False
+
+
+@auth_bp.route("/login/mfa/setup", methods=["GET", "POST"])
+@account_throttled
+def mfa_setup():
+    user, signing_in = _setup_subject()
+    if user is None:
+        return redirect(url_for("auth.login") if not current_user.is_authenticated
+                        else url_for("account.security"))
+    if signing_in and user.mfa_enabled:
+        return redirect(url_for("auth.mfa_verify"))
+
+    held = session.get("mfa_setup") or {}
+    if held.get("uid") != user.id:
+        held = {"uid": user.id, "secret": mfa.new_secret()}
+        session["mfa_setup"] = held
+    secret = held["secret"]
+
+    if request.method == "POST":
+        step = mfa.matching_step(secret, request.form.get("code", ""))
+        if step is not None:
+            codes, digests = mfa.new_recovery_codes()
+            record = user.mfa
+            replacing = record is not None
+            if record is None:
+                record = UserMFA(user_id=user.id)
+                db.session.add(record)
+            record.secret_enc = mfa.encrypt_secret(secret)
+            record.enabled_at = datetime.now(timezone.utc)
+            record.last_step = step
+            record.recovery_hashes = digests
+            db.session.commit()
+            session.pop("mfa_setup", None)
+            session.pop("mfa_replace", None)
+            _audit("MFA replaced" if replacing else "MFA set up", user)
+            next_page = url_for("dashboard.index")
+            if signing_in:
+                p = session.pop("mfa_pending")
+                next_page = p.get("next") or next_page
+                _finish_login(user, p.get("remember"), "local password + new authenticator")
+            return render_template("auth/recovery_codes.html", codes=codes,
+                                   next_page=next_page, first_time=not replacing)
+        current_app.logger.warning(
+            "Failed MFA setup code for username=%r from %s", user.username, request.remote_addr)
+        flash("That code did not match. Check that the phone's time is set "
+              "automatically, then try the newest code.", "danger")
+
+    uri = mfa.provisioning_uri(secret, user.username or user.email)
+    return render_template("auth/mfa_setup.html", user=user, signing_in=signing_in,
+                           qr=mfa.qr_data_uri(uri), key=mfa.grouped(secret),
+                           required=bool(current_app.config.get("LOCAL_MFA_REQUIRED")))
+
+
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     _audit("sign-out", current_user)
+    # End this user's sessions everywhere, not just this browser's cookie. A
+    # copied session or remember cookie stops working now, rather than when
+    # its lifetime runs out. REVIEW-2026-12-17.md 2.3.
+    user = db.session.get(User, current_user.id)
+    user.end_sessions()
+    db.session.commit()
     logout_user()
     flash("You have been logged out.", "info")
     return redirect(url_for("auth.login"))

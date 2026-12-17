@@ -324,7 +324,7 @@ SPOTLIGHT_SYNC_ENABLED=false
 GUNICORN_TIMEOUT=300
 ```
 
-`GUNICORN_TIMEOUT` is how many seconds one web request may run before Gunicorn stops the worker and starts a fresh one. The default of 300 covers a large Excel export or a database import. The Spotlight sync is not bound by it, because it runs on a background thread. Raise it only if a page or export is being cut off; a change takes effect when the container is recreated with `docker compose up -d`. CrowdStrike Spotlight settings are covered in `SPOTLIGHT_INGEST.md`.
+Skerry runs one Gunicorn worker process with `GUNICORN_THREADS` threads (4 by default), so a long request, such as a database download to a slow browser, holds one thread while everyone else keeps working. `GUNICORN_TIMEOUT` is how many seconds that worker may stop responding before Gunicorn replaces it; it does not cut off a request that is merely long. Leave both at their defaults unless you have a reason. A change takes effect when the container is recreated with `docker compose up -d`. CrowdStrike Spotlight settings are covered in `SPOTLIGHT_INGEST.md`.
 
 > The bootstrap admin account is created on first start from `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD`. After that, manage the account through User Management. Changing the username, name, or password variables later has no effect. **Changing `ADMIN_EMAIL` does**: at startup Skerry looks for an account with that email, and if none exists it creates a second admin account. Leave `ADMIN_EMAIL` alone once the stack has started.
 >
@@ -372,7 +372,9 @@ https://<SERVER_NAME>:8443
 
 The browser will show a security warning on first visit, because Caddy's CA is not yet trusted by the OS. Click **Advanced → Proceed** to get past it. This is expected; Caddy's internal CA is legitimate but not in the OS trust store yet. To eliminate the warning permanently, follow [Appendix A](#appendix-a-trusting-caddys-root-ca).
 
-Log in with the username and password set in `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env`, or the generated password from the startup log if you left `ADMIN_PASSWORD` blank.
+Log in with the username and password set in `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env`, or the generated password from the startup log if you left `ADMIN_PASSWORD` blank. A set `ADMIN_PASSWORD` must be 12 characters or more; the app refuses to start with a shorter one.
+
+Skerry then asks you to set up an authenticator app before it lets you in: scan the code with Microsoft Authenticator, Google Authenticator, 1Password, or similar, and enter the six-digit code. Save the ten recovery codes it shows you, away from the phone. See [Section 4.7](#47-authenticator-mfa-for-local-accounts).
 
 With the shipped port mapping, type the `:8443`. Nothing answers on port 80, so `http://` does not redirect. See [Section 2.3](#23-configure-hostname-and-port) to move to 443.
 
@@ -421,13 +423,35 @@ Click the deactivate icon. This is a soft delete: the account is disabled but no
 
 ### 4.5 Password Resets
 
-There is no self-service password reset. An admin sets the new password through the User Management edit form and communicates it to the user.
+There is no self-service password reset. An admin sets the new password through the User Management edit form and communicates it to the user. A password change ends every session the user has open. It does not touch their authenticator; for a lost phone, see 4.7.
 
 ### 4.6 SSO-Provisioned Users
 
 When Azure AD SSO is active, users who log in through SSO are provisioned automatically. Their role comes from their Azure AD group membership. You cannot set a local password for these accounts; they authenticate through the SSO button only. You can still deactivate them or manually adjust their role from the User Management page if a group-based assignment does not fit.
 
 **Existing local accounts and SSO.** Skerry binds an SSO identity to an existing account with the same email only when the identity provider asserts `email_verified`. Azure AD (Entra ID) does not send that claim, so a user who already has a local account is turned away at the SSO button with a message to contact an administrator. Binding on email alone would let anyone whose token carried that address take over the account. There is no linking screen yet. To link one by hand, find the refusal in the application log (`OIDC login refused for <email>: existing local account ...`), which records the token's `sub` value, and set `users.oidc_sub` to that value for the user. Use the logged value, not the Entra object ID; Entra's `sub` is specific to the app registration and differs from it.
+
+### 4.7 Authenticator (MFA) for Local Accounts
+
+Accounts that sign in with a Skerry password also enter a six-digit code from an authenticator app. SSO accounts do not; Entra ID handles their MFA.
+
+**Setup.** With `LOCAL_MFA_REQUIRED=true`, the default, a local user without an authenticator is sent to the setup page after their password and cannot reach anything else until they finish. They scan a QR code, or type the key shown under it, enter the code the app shows, and get ten recovery codes, shown once. With `LOCAL_MFA_REQUIRED=false`, setup is optional, from **Account security** in the sidebar.
+
+**Recovery codes.** Each one signs the user in once, in place of a code. Users make a new set, and move to a new phone, from **Account security**; both ask for a current code first.
+
+**Lost phone and no recovery codes.** On the Users page, the phone icon on the user's row (**Reset MFA**) removes their authenticator and ends their open sessions. They set up a new one at their next sign-in. The Auth column shows **MFA** or **No MFA** for each local account.
+
+**Locked out yourself.** If no other admin can sign in, reset from the host:
+
+```bash
+docker compose exec web flask --app run reset-mfa <username>
+```
+
+**`SECRET_KEY` and authenticators.** The stored authenticator keys are encrypted with a key derived from `SECRET_KEY`, so a database backup alone does not give them away. Change `SECRET_KEY`, or import a database from a server with a different one, and every stored authenticator stops working. The sign-in page says so, and each user needs a reset, by the command above for the first admin. Keep `SECRET_KEY` with the database.
+
+**Sign-in throttles.** Ten attempts per 15 minutes from one address (`LOGIN_RATE_LIMIT`), and 20 failures per hour on one account from any number of addresses (`LOGIN_USER_RATE_LIMIT`), wrong passwords and wrong codes together. The second limit means someone can keep an account's password sign-in shut for an hour by failing on purpose. SSO is unaffected, and restarting the container clears the counts.
+
+**Signing out.** Sign-out ends the user's sessions on every device, including any "Keep me signed in" cookie, not only the browser they clicked in.
 
 ---
 
@@ -507,6 +531,8 @@ The nightly sync runs only with `JAMF_SYNC_ENABLED=true`, at `JAMF_SYNC_HOUR`:`J
 | Triage, elevate, dismiss, delete, or restore Spotlight findings | — | ✓ | ✓ |
 | Run a Spotlight sync, reconcile, test the connection, view sync history | — | — | ✓ |
 | Manage users | — | — | ✓ |
+| Reset another user's authenticator | — | — | ✓ |
+| Set up, move, or renew their own authenticator (local accounts) | ✓ | ✓ | ✓ |
 | Manage lookup lists | — | — | ✓ |
 | Download / import database | — | — | ✓ |
 
@@ -812,7 +838,7 @@ Three items, in order of priority:
 
 **The database** (`./data/risk_register.db`): contains everything: all risks, vulnerability findings, users, audit trail, trend history, daily register snapshots, lookup list customizations, NIST reference data, and the Spotlight queue with its sync history. This is the only file that changes during normal operation.
 
-**The `.env` file:** contains your `SECRET_KEY`, mail credentials, OIDC secret, and Falcon API key. If you send through Graph with a certificate, back up `secrets/` the same way and keep it just as close. If you lose the `SECRET_KEY`, all existing user sessions are invalidated (users will need to log in again; no data is lost). Store `.env` separately from the database: in a secrets manager, a secure document store, or a separate backup location. Do not keep it only on the Docker host.
+**The `.env` file:** contains your `SECRET_KEY`, mail credentials, OIDC secret, and Falcon API key. If you send through Graph with a certificate, back up `secrets/` the same way and keep it just as close. If you lose the `SECRET_KEY`, all existing user sessions are invalidated, and every local user's authenticator stops working and needs a reset (see 4.7). No register data is lost. Store `.env` separately from the database: in a secrets manager, a secure document store, or a separate backup location. Do not keep it only on the Docker host.
 
 **Caddy's CA volume** (`caddy_data`): holds the internal CA that issued your TLS certificate. This volume survives `docker compose down` automatically. If the volume is lost, Caddy generates a new CA on next start, but all workstations that trusted the old CA root will need to trust the new one. See [Appendix A](#appendix-a-trusting-caddys-root-ca). Back it up before host maintenance:
 
@@ -1215,7 +1241,7 @@ If SSO is on, add the new redirect URI to the Entra app registration as well ([S
 
 That is the only edit needed. The `Caddyfile` and `docker-compose.yml` pick up `SERVER_NAME` from `.env` automatically; no changes to those files.
 
-The `SECRET_KEY` should stay the same as the old instance. It keeps session signing consistent. If you change it, all users will be logged out on next access, which is inconvenient but not harmful.
+The `SECRET_KEY` must stay the same as the old instance. It signs sessions, and it unlocks the stored authenticator keys. Change it and every user is signed out, and every local user's authenticator stops working until it is reset (see 4.7; the first admin uses the `reset-mfa` command there).
 
 Start the new instance:
 
@@ -1329,7 +1355,7 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `SERVER_NAME` | `skerry.example.com` | Hostname Caddy listens on and issues a TLS cert for. Must match what users type in the browser. Change to `localhost` for local dev/testing. See [Section 2.3](#23-configure-hostname-and-port). |
 | `BASE_URL` | `https://localhost` | Public URL used in email notification links. Must match `SERVER_NAME`, with the port if it is not 443 (`https://skerry.example.com:8443` with the shipped mapping). See [Section 2.3](#23-configure-hostname-and-port). |
 | `PORT` | `5000` | Internal port Gunicorn binds inside the container. Caddy proxies to this port. Change only if 5000 conflicts with another process on your host. See [Section 2.3](#23-configure-hostname-and-port). |
-| `SECRET_KEY` | _(none)_ | Flask session signing key. **Required:** the app refuses to start when it is empty or a known placeholder. Generate with `openssl rand -hex 32`. If changed, all active sessions are invalidated. |
+| `SECRET_KEY` | _(none)_ | Flask session signing key. **Required:** the app refuses to start when it is empty or a known placeholder. Generate with `openssl rand -hex 32`. If changed, all active sessions are invalidated and every stored authenticator must be reset (4.7). |
 | `DATABASE_URL` | `sqlite:////app/data/risk_register.db` | SQLite path inside the container. Do not change unless remapping the volume. |
 | `RISK_ID_PREFIX` | `SKR` | Prefix for auto-generated Risk IDs (e.g., `SKR-001`). Set before first run. Changing after risks exist does not renumber existing records. |
 | `RAG_RED_THRESHOLD` | `15` | Residual score at or above this value is RED. |
@@ -1358,8 +1384,9 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `ADMIN_USERNAME` | `admin` | Bootstrap admin login username. Used only on first start to create the account. Ignored on subsequent starts. |
 | `ADMIN_EMAIL` | `admin@example.com` | Bootstrap admin email address. Do not change it after first start: a new value creates a second admin account. |
 | `ADMIN_NAME` | `Administrator` | Bootstrap admin display name. |
-| `ADMIN_PASSWORD` | _(blank)_ | Bootstrap admin password, 12 characters or more. If blank, a random one is generated and printed once to the startup log. |
-| `GUNICORN_TIMEOUT` | `300` | Seconds one web request may run before Gunicorn restarts the worker. The Spotlight sync is not bound by it. Takes effect on `docker compose up -d`; no rebuild. |
+| `ADMIN_PASSWORD` | _(blank)_ | Bootstrap admin password, 12 characters or more; the app refuses to start with a shorter one. If blank, a random one is generated and printed once to the startup log. |
+| `GUNICORN_TIMEOUT` | `300` | Seconds the worker may stop responding before Gunicorn replaces it. A long request, such as a slow database download, is not cut off by it. Takes effect on `docker compose up -d`; no rebuild. |
+| `GUNICORN_THREADS` | `4` | Requests the one worker process serves at once. A download holds one; the rest keep the app answering. Takes effect on `docker compose up -d`; no rebuild. |
 | `SESSION_COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for plain-HTTP local development. |
 | `SESSION_LIFETIME_HOURS` | `12` | How long a signed-in session lasts. |
 | `REMEMBER_COOKIE_DAYS` | `7` | How long "remember me" lasts. |
@@ -1367,6 +1394,8 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `DB_IMPORT_MAX_BYTES` | `1073741824` (1 GB) | Largest database file **Import & Replace** accepts, in bytes. Applies only to a signed-in admin on that page. Set it above your largest backup. A large Spotlight tenant adds hundreds of MB. |
 | `CSP_REPORT_ONLY` | `false` | Send the Content Security Policy as report-only. The browser console then lists what it would block, and nothing is blocked. For checking a page that misbehaves after an upgrade; set it back. |
 | `LOGIN_RATE_LIMIT` | `10 per 15 minutes` | Failed-login throttle per client. |
+| `LOGIN_USER_RATE_LIMIT` | `20 per hour` | Failed sign-in steps allowed per account from any address, wrong passwords and wrong codes together. Successes do not count. |
+| `LOCAL_MFA_REQUIRED` | `true` | Local password accounts must use an authenticator app; anyone without one sets it up at their next sign-in. `false` makes it optional. SSO accounts are not affected. See 4.7. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Where the throttle counts live. Memory is right for one worker; counts reset on restart. |
 | `FALCON_CLIENT_ID` | _(blank)_ | CrowdStrike API client ID. One scope: Spotlight vulnerabilities, Read. |
 | `FALCON_CLIENT_SECRET` | _(blank)_ | CrowdStrike API client secret. |

@@ -1,0 +1,22 @@
+{% extends "auth/_card.html" %}
+{% block title %}Verification code{% endblock %}
+{% block card %}
+<p class="small text-muted mb-3">
+  Signing in as <strong>{{ user.username }}</strong>. Open your authenticator app
+  and enter the six-digit code for Skerry.
+</p>
+<form method="POST" action="{{ url_for('auth.mfa_verify') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label for="code" class="form-label fw-semibold small">Code</label>
+    <input type="text" class="form-control code-input" id="code" name="code"
+           inputmode="numeric" autocomplete="one-time-code" required autofocus
+           maxlength="16" placeholder="123456">
+  </div>
+  <button type="submit" class="btn btn-primary w-100">Verify</button>
+</form>
+<p class="small text-muted mt-3 mb-1">
+  No phone? Enter one of your recovery codes in the same box. Each works once.
+</p>
+<p class="small mb-0"><a href="{{ url_for('auth.mfa_cancel') }}">Start over</a></p>
+{% endblock %}
