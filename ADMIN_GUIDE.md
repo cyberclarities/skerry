@@ -1330,6 +1330,7 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `RAG_RED_THRESHOLD` | `15` | Residual score at or above this value is RED. |
 | `RAG_AMBER_THRESHOLD` | `9` | Residual score at or above this value is AMBER (and below RED threshold). |
 | `RISK_APPETITE_THRESHOLD` | `8` | Residual score above this value is flagged as exceeding risk appetite. |
+| `VULN_FIX_TARGETS` | `CRITICAL:15,HIGH:30,MEDIUM:90,LOW:180` | Days to fix a vulnerability finding, by severity, from first seen to closed. Vulnerability Aging measures "on time" against these. A malformed pair is ignored and that severity shows no target. The defaults are placeholders; set your own. |
 | `MAIL_TRANSPORT` | `smtp` | `smtp`, or `graph` for Microsoft 365. See [7.3](#73-microsoft-365-through-microsoft-graph). |
 | `MAIL_FROM` | _(blank)_ | From address for either transport. On Graph, the shared mailbox the app is scoped to. Blank falls back to `SMTP_FROM`. |
 | `MAIL_NAME` | `Risk Register` | The name mail goes out under: the `[Risk Register]` tag on notice subjects, the Service Desk ticket text, and the sender name on SMTP. On Graph, the sender name is the mailbox display name, set in Exchange. |

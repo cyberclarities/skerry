@@ -22,6 +22,7 @@ Falcon Spotlight API
   spotlight_findings          ← staging. One row per host+CVE, Critical and
   spotlight_hosts               High only. Every affected product is listed
   spotlight_deletions           on the row. Deletions are remembered.
+  spotlight_remediations        Fix names, keyed on Spotlight's remediation ID.
         │
         │  an operator reviews and decides
         ▼
@@ -49,7 +50,8 @@ leaves alone the ones that do.
 **So the upgrade is: pull the code, restart. There is no migration step.**
 
 The four new tables (`spotlight_hosts`, `spotlight_findings`,
-`spotlight_elevations`, `spotlight_sync_runs`) are created on first boot. Not
+`spotlight_elevations`, `spotlight_sync_runs`) are created on first boot. A later
+release added `spotlight_remediations`, the same way. Not
 one column is added to, removed from, or altered on `users`, `risks`,
 `audit_log`, `trend_log`, `vulnerability_findings`, `lookup_items`, or
 `nist_csf_reference`.

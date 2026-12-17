@@ -1,8 +1,11 @@
+import csv
+import io
 from datetime import date
 
-from flask import Blueprint, current_app, render_template, request
+from flask import Blueprint, Response, current_app, render_template, request
 from flask_login import login_required
 from app import assurance
+from app import vuln_reports as vr
 from app.models import Risk, TrendLog, NISTCSFReference
 from app.scoring import CONTROL_EFFECTIVENESS_LABELS
 
@@ -162,4 +165,95 @@ def reviews():
         no_frequency=sum(1 for r in risks
                          if assurance.is_active(r) and not r.review_frequency),
         intervals=assurance.REVIEW_INTERVAL_DAYS,
+    )
+
+
+# -- Vulnerability reports ------------------------------------------------------
+LEVERAGE_PAGE_ROWS = 50
+
+
+def _csv_text(value):
+    """A cell a spreadsheet will not run. Fix titles come from the scanner,
+    and a title starting with = or @ would otherwise open as a formula."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+@reports_bp.route("/leverage")
+@login_required
+def leverage():
+    """Remediation Leverage: open Spotlight findings grouped by the fix that
+    closes them, ranked by a reward score the page prints in full."""
+    scope = request.args.get("scope", "all")
+    if scope not in vr.SCOPES:
+        scope = "all"
+    sort = request.args.get("sort", "score")
+    if sort not in vr.LEVERAGE_SORTS:
+        sort = "score"
+    internet_only = request.args.get("internet") == "1"
+    data = vr.leverage(scope=scope, internet_only=internet_only, sort=sort)
+
+    if request.args.get("format") == "csv":
+        buf = io.StringIO()
+        out = csv.writer(buf)
+        out.writerow(["Rank", "Fix", "Fix ID", "Reference", "Products", "Findings",
+                      "Hosts", "CVEs", "KEV findings", "Internet-facing hosts",
+                      "Reward score", "Score per host", "Register risks", "Link"])
+        for r in data["rows"]:
+            out.writerow([r["rank"], _csv_text(vr.fix_label(r)), _csv_text(r["rem_id"]),
+                          _csv_text(r["reference"]), _csv_text("; ".join(r["products"])),
+                          r["findings"], r["hosts"], r["cves"], r["kev"],
+                          r["internet_hosts"], round(r["score"]), round(r["per_host"], 1),
+                          _csv_text("; ".join(k["ref"] for k in r["risks"])),
+                          _csv_text(r["link"])])
+        name = f"remediation-leverage-{date.today().isoformat()}.csv"
+        return Response(buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    show_all = request.args.get("all") == "1"
+    from app.routes.ingest_routes import MAX_SELECTION
+    return render_template(
+        "reports/leverage.html",
+        d=data,
+        rows=data["rows"] if show_all else data["rows"][:LEVERAGE_PAGE_ROWS],
+        show_all=show_all,
+        page_rows=LEVERAGE_PAGE_ROWS,
+        scope=scope, scopes=vr.SCOPES, sort=sort, internet_only=internet_only,
+        terms=vr.scoring_terms(),
+        fix_label=vr.fix_label,
+        max_selection=MAX_SELECTION,
+    )
+
+
+@reports_bp.route("/aging")
+@login_required
+def aging():
+    """Vulnerability Aging: how long open findings have been on our hosts,
+    and how fast we close the ones we fix. One source at a time."""
+    source = request.args.get("source", "spotlight")
+    if source not in vr.SOURCES:
+        source = "spotlight"
+    targets = current_app.config.get("VULN_FIX_TARGETS") or {}
+    return render_template(
+        "reports/aging.html",
+        a=vr.aging(source, targets=targets),
+        source=source, sources=vr.SOURCES,
+        buckets=vr.AGE_BUCKETS, old_days=vr.OLD_DAYS,
+        window=vr.FIX_WINDOW_DAYS,
+    )
+
+
+@reports_bp.route("/process-health")
+@login_required
+def process_health():
+    """Process Health: whether the triage and patch process is keeping up,
+    as opposed to what is vulnerable."""
+    from app.routes.ingest_routes import MAX_SELECTION
+    return render_template(
+        "reports/health.html",
+        h=vr.health(),
+        late_days=vr.TRIAGE_LATE_DAYS,
+        stale_days=vr.STALE_HOST_DAYS,
+        fix_label=vr.fix_label,
+        max_selection=MAX_SELECTION,
     )

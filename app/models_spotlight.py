@@ -223,6 +223,35 @@ class SpotlightFinding(db.Model):
         return f"<SpotlightFinding {self.cve_id} on {self.hostname or self.aid}>"
 
 
+class SpotlightRemediation(db.Model):
+    """One fix as Spotlight names it: the remediation facet's id, title,
+    action, and link.
+
+    A finding carries its fixes as ids (`remediation_ids`), merged across
+    every product record for that host+CVE. The titles on the finding come
+    from one record only, in no particular order against the ids, so they
+    cannot be matched back to an id. This table can: the sync writes each
+    entity it sees, keyed on the id. The Remediation Leverage report reads
+    it to put a name on each fix.
+
+    Filled by the sync, never by hand, and never deleted: a fix that stops
+    appearing just stops being referenced.
+    """
+
+    __tablename__ = "spotlight_remediations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    rem_id = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    reference = db.Column(db.String(255))   # e.g. KB5034768
+    title = db.Column(db.Text)
+    action = db.Column(db.Text)
+    link = db.Column(db.Text)
+    last_seen_at = db.Column(db.DateTime, default=_utcnow)
+
+    def __repr__(self):
+        return f"<SpotlightRemediation {self.rem_id} {self.title!r}>"
+
+
 class SpotlightElevation(db.Model):
     """The record of an operator promoting ingest rows into a Risk.
 

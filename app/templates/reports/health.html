@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Process Health · Skerry{% endblock %}
+{% block breadcrumb %}Reports &rsaquo; Process Health{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-1">Process Health</h5>
+<p class="text-muted small mb-3" style="max-width:62rem">
+  Not what's vulnerable, but whether our process is keeping up. These are gaps a tool won't close on its own;
+  each one needs someone to own it. Spotlight findings unless a section says otherwise.
+</p>
+
+<div class="row g-3 mb-3">
+  {% set unreg = h.unregistered|length %}
+  {% set cards = [
+    ('{:,}'.format(h.triage_late), 'Untriaged over ' ~ late_days ~ ' days', 'text-danger' if h.triage_late else 'text-success'),
+    ('{:,}'.format(h.reopened_count), 'Reopened, open now', 'text-warning' if h.reopened_count else 'text-success'),
+    ('{:,}'.format(h.stale_count), 'Stale hosts holding findings', 'text-warning' if h.stale_count else 'text-success'),
+    ((unreg ~ ' of ' ~ h.top_n) if h.top_n else '—', 'Top fixes with no register risk', 'text-danger' if unreg else 'text-success'),
+  ] %}
+  {% for value, label, colour in cards %}
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card shadow-sm h-100"><div class="card-body py-3">
+      <div class="kpi-value {{ colour }}">{{ value }}</div>
+      <div class="kpi-label">{{ label }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Triage backlog</h6>
+      <p class="small text-muted mb-2">
+        Open findings still in New, by how long they've waited since they entered the queue.
+        {% if h.oldest_wait is not none %}The oldest has waited {{ h.oldest_wait }} day{{ "s" if h.oldest_wait != 1 }}.{% endif %}
+      </p>
+      <table class="table table-sm small mb-2">
+        <thead><tr><th>Waiting</th><th class="text-end">Findings</th><th class="text-end">Critical / High</th></tr></thead>
+        <tbody>
+          {% for b in h.triage %}
+          {% set late = loop.index0 >= 2 %}
+          <tr class="{{ 'fw-semibold' if late and b.findings }} {{ 'text-danger' if loop.index0 >= 3 and b.findings }}">
+            <td>{{ b.label }}</td><td class="text-end">{{ '{:,}'.format(b.findings) }}</td><td class="text-end">{{ '{:,}'.format(b.crit_high) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% set others = h.other_late.items()|selectattr(1)|list %}
+      {% if others %}
+      <p class="small mb-2">Also waiting over {{ late_days }} days:
+        {% for name, n in others %}{{ name }} {{ n }}{{ ", " if not loop.last else "." }}{% endfor %}</p>
+      {% endif %}
+      <a href="{{ url_for('ingest.index') }}" class="small">Open the Spotlight queue</a>
+    </div></div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Reopened findings</h6>
+      <p class="small text-muted mb-2">Spotlight closed these, then saw them again. A patch that didn't stick, a rollback, or a rebuilt image.</p>
+      <table class="table table-sm small mb-2">
+        <thead><tr><th>Host</th><th>CVE</th><th>Product</th><th class="text-end">Days since first seen</th></tr></thead>
+        <tbody>
+          {% for f in h.reopened %}
+          <tr>
+            <td>{% if f.aid %}<a href="{{ url_for('ingest.host_detail', aid=f.aid) }}" class="text-decoration-none">{{ f.hostname or f.aid }}</a>{% else %}{{ f.hostname or "—" }}{% endif %}</td>
+            <td>{% if f.cve_id %}<a href="{{ url_for('ingest.cve_detail', cve_id=f.cve_id) }}" class="text-decoration-none">{{ f.cve_id }}</a>{% else %}—{% endif %}</td>
+            <td class="text-truncate" style="max-width:180px">{{ (f.product_name_version or "—").split(", ")[0] }}</td>
+            <td class="text-end">{{ f.days_open if f.days_open is not none else "—" }}</td>
+          </tr>
+          {% else %}<tr><td colspan="4" class="text-center text-muted py-2">No reopened findings.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% if h.reopened_count > h.reopened|length %}<p class="small text-muted mb-1">Showing {{ h.reopened|length }} of {{ h.reopened_count }}.</p>{% endif %}
+      {% if h.clusters %}
+      <p class="small mb-0">Most reopens: {% for p, n in h.clusters %}{{ p }} ({{ n }}){{ ", " if not loop.last else "." }}{% endfor %}
+        The same product reopening on many hosts at once usually points to a golden image or deployment ring, not the hosts.</p>
+      {% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Stale hosts</h6>
+      <p class="small text-muted mb-2">
+        Not seen by Falcon in over {{ stale_days }} days but still carrying open findings{% if h.stale_findings %} ({{ '{:,}'.format(h.stale_findings) }} in all){% endif %}.
+        Either noise to retire or a device we've lost track of. Spotlight marks a host's findings expired after 45 days offline;
+        Jamf's check-in failures are in the Jamf queue.
+      </p>
+      <table class="table table-sm small mb-0">
+        <thead><tr><th>Host</th><th>Type</th><th class="text-end">Last seen</th><th class="text-end">Open findings</th></tr></thead>
+        <tbody>
+          {% for r in h.stale %}
+          <tr>
+            <td><a href="{{ url_for('ingest.host_detail', aid=r.aid) }}" class="text-decoration-none">{{ r.host }}</a></td>
+            <td>{{ r.type or "—" }}</td>
+            <td class="text-end">{{ r.last_seen_days }} days ago</td>
+            <td class="text-end fw-semibold">{{ r.open }}</td>
+          </tr>
+          {% else %}<tr><td colspan="4" class="text-center text-muted py-2">No stale hosts with open findings.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Top fixes with no register risk</h6>
+      <p class="small text-muted mb-2">
+        From the top {{ h.top_n }} on <a href="{{ url_for('reports.leverage') }}">Remediation Leverage</a>.
+        Exposure that leadership can't see yet, because it isn't on the register.
+      </p>
+      <table class="table table-sm small mb-0">
+        <thead><tr><th>Fix</th><th class="text-end">Findings</th><th class="text-end">Reward</th><th></th></tr></thead>
+        <tbody>
+          {% for r in h.unregistered %}
+          <tr>
+            <td>{{ fix_label(r) }}</td>
+            <td class="text-end">{{ '{:,}'.format(r.findings) }}</td>
+            <td class="text-end fw-semibold">{{ '{:,.0f}'.format(r.score) }}</td>
+            <td class="text-end">
+              {% if current_user.is_operator and r.eligible_ids and r.eligible_ids|length <= max_selection %}
+              <form method="post" action="{{ url_for('ingest.elevate') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% for fid in r.eligible_ids %}<input type="hidden" name="finding_ids" value="{{ fid }}">{% endfor %}
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0">Elevate</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}<tr><td colspan="4" class="text-center text-muted py-2">{{ "Every top fix is on the register." if h.top_n else "No open Spotlight findings." }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

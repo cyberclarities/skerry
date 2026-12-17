@@ -5,6 +5,25 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Vulnerability reports (new)
+- **Remediation Leverage.** Open Spotlight findings grouped by the fix that
+  closes them, ranked by a reward score printed on the page: severity,
+  times CISA KEV, active exploitation, internet exposure, and asset
+  criticality. Shows findings, hosts, CVEs, and whether each fix is on a
+  register risk, with Elevate for the ones that are not. Fixes overlap, so
+  the totals count each finding once. Export to CSV.
+- **Vulnerability Aging.** Open findings by severity and age, time to fix
+  against targets, opened against closed by month, and the longest open.
+  Spotlight, Splashtop, and Jamf each on their own tab; the last two count
+  age from Skerry's first sync and say so.
+- **Process Health.** Triage backlog, reopened findings, stale hosts still
+  holding findings, and top fixes with no register risk.
+- **Fix names.** A new table, `spotlight_remediations`, keeps each
+  Spotlight fix's name against its ID. It fills on the next sync; until
+  then the report shows the ID and product.
+- New setting `VULN_FIX_TARGETS` (days to fix by severity). New table only.
+  Pull the code and restart.
+
 ### Jamf Posture (new)
 - **Device posture from Jamf Pro.** A nightly, read-only pull of Mac
   inventory, checked three ways: macOS on the approved N / N-1 releases, a

@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Remediation Leverage · Skerry{% endblock %}
+{% block breadcrumb %}Reports &rsaquo; Remediation Leverage{% endblock %}
+
+{% macro sort_link(key, label, extra_class="") -%}
+<a href="{{ url_for('reports.leverage', scope=scope, internet='1' if internet_only else None, sort=key, all='1' if show_all else None) }}"
+   class="text-decoration-none text-reset {{ extra_class }}">{{ label }}{% if sort == key %} <i class="bi bi-caret-down-fill small"></i>{% endif %}</a>
+{%- endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h5 class="fw-bold mb-1">Remediation Leverage</h5>
+    <p class="text-muted small mb-0" style="max-width:62rem">
+      Open Spotlight findings grouped by the fix that closes them. The top of the list is the work that buys down
+      the most exposure. Suppressed findings are left out.
+    </p>
+  </div>
+  <form method="get" class="d-flex flex-wrap align-items-center gap-2 small">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <label class="d-flex align-items-center gap-1">Scope
+      <select name="scope" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for key, pair in scopes.items() %}
+        <option value="{{ key }}" {{ 'selected' if key == scope }}>{{ pair[0] }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" name="internet" value="1" id="lev-internet"
+             {{ 'checked' if internet_only }} onchange="this.form.submit()">
+      <label class="form-check-label" for="lev-internet">Internet-facing only</label>
+    </div>
+    <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></noscript>
+    <a class="btn btn-sm btn-outline-primary"
+       href="{{ url_for('reports.leverage', scope=scope, internet='1' if internet_only else None, sort=sort, format='csv') }}">
+      <i class="bi bi-download"></i> Export CSV</a>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  {% set cards = [
+    ('{:,}'.format(d.total_findings), 'Open findings', 'text-primary'),
+    ('{:,}'.format(d.distinct_fixes), 'Distinct fixes', 'text-primary'),
+    ('{:.0%}'.format(d.top_share) if d.top_share is not none else '—', 'Of reward score closed by the top ' ~ d.top|length ~ ' fixes', 'text-primary'),
+    ('{:,}'.format(d.kev_findings), 'CISA KEV findings open', 'text-danger' if d.kev_findings else 'text-success'),
+  ] %}
+  {% for value, label, colour in cards %}
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card shadow-sm h-100"><div class="card-body py-3">
+      <div class="kpi-value {{ colour }}">{{ value }}</div>
+      <div class="kpi-label">{{ label }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if d.total_findings %}
+<div class="alert alert-info py-2 small">
+  Fixes overlap. A finding that lists two fixes counts under both, so the rows don't add up to the totals above.
+  Read each row as "what this one fix closes." The top-{{ d.top|length }} figure counts each finding once.
+</div>
+{% if d.unnamed %}
+<div class="alert alert-secondary py-2 small">
+  {{ d.unnamed }} fix{{ "es have" if d.unnamed != 1 else " has" }} no name yet, so the row shows the fix ID and product.
+  Names fill in on the next Spotlight sync.
+</div>
+{% endif %}
+{% endif %}
+
+<div class="card shadow-sm mb-2">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table table-hover table-sm small mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Fix</th>
+          <th class="text-end">{{ sort_link('findings', 'Findings') }}</th>
+          <th class="text-end">{{ sort_link('hosts', 'Hosts') }}</th>
+          <th class="text-end">CVEs</th>
+          <th class="text-end">{{ sort_link('kev', 'KEV') }}</th>
+          <th class="text-end">Internet-facing</th>
+          <th style="min-width:170px">{{ sort_link('score', 'Reward score') }}</th>
+          <th class="text-end">{{ sort_link('per_host', 'Per host') }}</th>
+          <th>Register</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="text-muted">{{ r.rank }}</td>
+          <td style="max-width:340px">
+            <div class="fw-semibold">
+              {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">{{ fix_label(r) }}</a>{% else %}{{ fix_label(r) }}{% endif %}
+            </div>
+            <div class="text-muted">{{ r.products|join(", ") }}{% if r.reference %} · {{ r.reference }}{% endif %}</div>
+          </td>
+          <td class="text-end">{{ '{:,}'.format(r.findings) }}</td>
+          <td class="text-end">{{ '{:,}'.format(r.hosts) }}</td>
+          <td class="text-end">{{ r.cves }}</td>
+          <td class="text-end">{% if r.kev %}<span class="badge bg-danger">{{ r.kev }}</span>{% else %}0{% endif %}</td>
+          <td class="text-end">{{ r.internet_hosts }}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height:7px" role="presentation">
+                <div class="progress-bar" style="width: {{ (100 * r.score / d.max_score)|round(1) if d.max_score else 0 }}%"></div>
+              </div>
+              <span class="fw-semibold">{{ '{:,.0f}'.format(r.score) }}</span>
+            </div>
+          </td>
+          <td class="text-end">{{ '{:,.0f}'.format(r.per_host) }}</td>
+          <td>
+            {% for k in r.risks %}
+              <a href="{{ url_for('risks.detail', risk_pk=k.pk) }}" class="fw-semibold text-decoration-none">{{ k.ref }}</a>{{ "," if not loop.last }}
+              {% if loop.last and r.eligible_ids %}<div class="text-muted">+{{ r.eligible_ids|length }} not elevated</div>{% endif %}
+            {% else %}
+              {% if current_user.is_operator and r.eligible_ids and r.eligible_ids|length <= max_selection %}
+              <form method="post" action="{{ url_for('ingest.elevate') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% for fid in r.eligible_ids %}<input type="hidden" name="finding_ids" value="{{ fid }}">{% endfor %}
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0">Elevate</button>
+              </form>
+              {% else %}
+              <span class="text-danger fw-semibold">Not on register</span>
+              {% endif %}
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-center text-muted py-3">No open Spotlight findings{{ " in this scope" if scope != 'all' or internet_only }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+<p class="small text-muted mb-4">
+  {% if rows|length < d.rows|length %}
+    Showing {{ rows|length }} of {{ d.rows|length }} fixes.
+    <a href="{{ url_for('reports.leverage', scope=scope, internet='1' if internet_only else None, sort=sort, all='1') }}">Show all</a>.
+  {% elif d.rows %}Showing all {{ d.rows|length }} fixes.{% endif %}
+  "Per host" is the reward score divided by the hosts the fix touches, a rough stand-in for effort:
+  high per host means a small job with a big payoff.
+  {% if d.no_fix %}{{ '{:,}'.format(d.no_fix.findings) }} finding{{ "s" if d.no_fix.findings != 1 }} on {{ d.no_fix.hosts }} host{{ "s" if d.no_fix.hosts != 1 }} list no fix in Spotlight and are not on this page.{% endif %}
+</p>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold">How the reward score is built</h6>
+      <p class="small mb-2">Each open finding the fix would close earns points, and the row adds them up. The same math runs on every row.</p>
+      <div class="small font-monospace bg-light border rounded p-2">
+        points = severity × KEV × exploit × exposure × criticality<br>
+        severity: {% for s, p in terms.severity.items() %}{{ s|capitalize }} {{ p }}{{ ", " if not loop.last }}{% endfor %}<br>
+        on CISA KEV ×{{ terms.kev }} · actively used ×{{ terms.actively_used }} ·
+        internet-facing ×{{ terms.internet }} · Critical or High asset ×{{ terms.critical_asset }}
+      </div>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold">What it can't tell you</h6>
+      <ul class="small mb-0 ps-3">
+        <li>Effort. 400 laptops through a patch tool and 6 hand-patched servers differ here only through "per host."</li>
+        <li>Splashtop findings. Its API reports CVEs by count, not by host or fix, so they aren't on this page.</li>
+        <li>Business impact beyond asset criticality. That judgment lives on the register risk, not here.</li>
+      </ul>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

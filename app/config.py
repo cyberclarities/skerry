@@ -6,6 +6,22 @@ def _flag(name: str, default: str = "true") -> bool:
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _fix_targets(raw: str) -> dict:
+    """VULN_FIX_TARGETS, e.g. "CRITICAL:15,HIGH:30,MEDIUM:90,LOW:180", to a
+    dict of severity -> days. A malformed pair is skipped, not guessed at,
+    and that severity simply shows no target."""
+    out = {}
+    for pair in raw.split(","):
+        sev, _, days = pair.partition(":")
+        try:
+            value = int(days)
+        except ValueError:
+            continue
+        if sev.strip() and value > 0:
+            out[sev.strip().upper()] = value
+    return out
+
+
 class Config:
     # SECRET_KEY intentionally has no fallback. A silent dev default that
     # survives into production is a forged session waiting to happen, so
@@ -50,6 +66,12 @@ class Config:
     RAG_AMBER_THRESHOLD = int(os.environ.get("RAG_AMBER_THRESHOLD", 9))
     RISK_APPETITE_THRESHOLD = int(os.environ.get("RISK_APPETITE_THRESHOLD", 8))
     RISK_ID_PREFIX = os.environ.get("RISK_ID_PREFIX", "SKR")
+
+    # Vulnerability reports: days to fix a finding, by severity, measured
+    # from first seen on the host to closed. Used by Vulnerability Aging for
+    # the "on time" column. Placeholders until the organization sets its own.
+    VULN_FIX_TARGETS = _fix_targets(
+        os.environ.get("VULN_FIX_TARGETS", "CRITICAL:15,HIGH:30,MEDIUM:90,LOW:180"))
 
     # -- CrowdStrike Falcon Spotlight ingest ---------------------------------
     # The API client should carry ONE scope: Spotlight vulnerabilities: READ.

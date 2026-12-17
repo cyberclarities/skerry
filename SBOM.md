@@ -47,31 +47,51 @@
 
 | Component | Type | Description |
 |---|---|---|
-| app/__init__.py | Application factory | Flask app creation, blueprint registration, ProxyFix middleware, HSTS, APScheduler setup |
+| app/__init__.py | Application factory | Flask app creation, blueprint registration, ProxyFix middleware, HSTS, APScheduler setup for mail and the nightly syncs |
 | app/config.py | Configuration | Environment-driven config class; refuses to boot on a placeholder SECRET_KEY |
 | app/extensions.py | Wiring | Shared extension instances (login manager, CSRF, limiter) |
-| app/models.py | Data layer | SQLAlchemy ORM: User, Risk, AuditLog, TrendLog, LookupItem, NISTCSFReference |
+| app/version.py | Configuration | The application version shown under the logo; `tests/test_version.py` keeps the docs in step with it |
+| app/app_settings.py | Configuration | Admin-editable settings stored in the `app_settings` table |
+| app/models.py | Data layer | SQLAlchemy ORM: User, Risk, AuditLog, TrendLog, VulnerabilityFinding, LookupItem, NISTCSFReference, RegisterSnapshot, AppSetting, TicketSend |
 | app/scoring.py | Business logic | Inherent / residual score calculation, RAG thresholds, control reduction. The single source for the scoring math; `models.py` calls it |
-| app/seed.py | Seed data | NIST CSF 2.0 subcategory data, default lookup values |
-| app/email_utils.py | Notification | SMTP notification logic, APScheduler daily job at 07:00 |
-| app/decorators.py | Authorization | Role enforcement decorators |
+| app/assurance.py | Business logic | What needs attention in the register: unproven controls, reviews past due, acceptances due |
+| app/briefing.py | Business logic | The one-page Cyber Risk Briefing, built live from the register |
+| app/vuln_reports.py | Business logic | Remediation Leverage, Vulnerability Aging, and Process Health reports; read-only |
+| app/snapshots.py | Business logic | The daily register snapshot: one row of counts per day |
 | app/action_request.py | Business logic | Builds the docxtpl render context for the per-risk Risk Action Request (.docx) |
+| app/seed.py | Seed data | NIST CSF 2.0 subcategory data, default lookup values |
+| app/email_utils.py | Notification | Notification mail over SMTP or Microsoft Graph, picked by MAIL_TRANSPORT |
+| app/graph_mail.py | Notification | Microsoft Graph mail as one mailbox, app-only auth |
+| app/ticketing.py | Integration | Sends a risk to SolarWinds Service Desk by email |
+| app/decorators.py | Authorization | Role enforcement decorators, audit logging helper |
 | app/routes/auth_routes.py | Blueprint | Local auth, Azure AD OIDC login / callback, logout |
 | app/routes/risk_routes.py | Blueprint | Risk CRUD, trend log, audit log |
 | app/routes/dashboard_routes.py | Blueprint | Dashboard |
 | app/routes/user_routes.py | Blueprint | User management (admin) |
-| app/routes/report_routes.py | Blueprint | CSF coverage, overdue actions, trend reports |
+| app/routes/report_routes.py | Blueprint | Briefing, overdue actions, trend, CSF coverage, control assurance, reviews due, and the three vulnerability reports |
 | app/routes/export_routes.py | Blueprint | Excel (.xlsx) workbook export |
-| app/routes/settings_routes.py | Blueprint | Lookup list management, database import / export |
+| app/routes/settings_routes.py | Blueprint | Lookup list management, app settings, email settings, database import / export |
 | app/routes/ingest_routes.py | Blueprint | CrowdStrike Spotlight ingest queue: triage, elevation to risk, sync history |
-| app/models_spotlight.py | Data layer | Spotlight staging tables: hosts, findings, elevations, sync runs |
-| app/spotlight/ | Integration | Falcon API client, ingest normalizer, elevation, score suggestions |
+| app/routes/splashtop_routes.py | Blueprint | Splashtop vulnerability queue: review, triage, elevation to risk, sync history |
+| app/routes/jamf_routes.py | Blueprint | Jamf posture queue, Mac list, elevation to risk, sync history |
+| app/models_spotlight.py | Data layer | Spotlight staging tables: hosts, findings, remediations (fix names), elevations, deletions, sync runs |
+| app/models_splashtop.py | Data layer | Splashtop staging tables: vulnerabilities, elevations, sync runs |
+| app/models_jamf.py | Data layer | Jamf tables: computers, posture findings, elevations, daily posture counts, sync runs |
+| app/spotlight/ | Integration | Falcon API client, ingest normalizer, elevation, score suggestions, maintenance |
+| app/splashtop/ | Integration | Splashtop AEM API client, ingest, elevation, score suggestions |
+| app/jamf/ | Integration | Jamf Pro API client, posture checks, sync, elevation |
+| app/templates/ | Presentation | Jinja2 page templates, plus the two .docx templates the Risk Action Request export fills |
 | app/static/ | Brand assets | Favicon set, touch and PWA icons, and the Skerry mark (SVG) |
+| scripts/_docx_style.py | Build script | Shared helpers and palette for the two .docx template builders below |
 | scripts/build_exec_summary_template.py | Build script | Generates the one-page Risk Action Request .docx template consumed by docxtpl |
 | scripts/build_supporting_evidence_template.py | Build script | Generates the Supporting Evidence .docx template consumed by docxtpl |
+| scripts/build_spdx_sbom.py | Build script | Builds `manifest/sbom.spdx.json` from the lock file, templates, and Dockerfile. Does not write this file |
+| scripts/git-hooks/pre-commit | Host script | Runs `build_spdx_sbom.py` on every commit and stages the JSON when dependencies changed |
 | scripts/upgrade.sh | Host script | Backs up, rebuilds on fresh base images, verifies, and rolls back an install. Runs on the Docker host; not in the image |
 | docker-entrypoint.sh | Container entrypoint | Gives `/app/data` to the app user, then drops from root before Gunicorn starts |
 | run.py | Entrypoint | Gunicorn WSGI entrypoint |
+
+`tests/test_sbom.py` fails when a module, package, or script exists that this table does not list, or the table lists one that no longer exists. The descriptions are written by hand; the test checks only that every component is here.
 
 ---
 
@@ -312,10 +332,10 @@ and are invisible to container image scanners. Track them separately.
 | 2026-11-03 | Security fixes from the 2026-11-03 review. Bumped Authlib 1.6.12 → 1.9.1 and pinned dnspython 2.9.0, which clears CVE-2026-114605; `pip-audit` reports no known vulnerabilities. dnspython 2.9 requires Python 3.11 or newer; the container runs 3.12. Section 4 was updated for these two packages only. |
 | 2026-11-04 | The per-risk export was renamed from Decision / Acceptance Form to Risk Action Request; `app/decision_request.py` became `app/action_request.py`. No dependency change. |
 | 2026-11-04 | Application version set to 1.4, now shown in the app and kept in `app/version.py`. This replaces the 4.0 recorded here on 2026-08-11; the numbering restarts by the owner's decision, and `CHANGELOG.md` records each release from 1.4 on. |
-
 | 2026-11-04 to 2026-11-05 | Releases 1.5 through 1.7.4. No dependency change. |
 | 2026-11-09 | Release 1.8, from the 2026-11-06 dependency review. Authlib 1.9.5, gunicorn 26.2.0, dnspython 2.9.2, SQLAlchemy 2.0.57, Flask-Limiter 4.1.1, docxtpl 0.20.2, APScheduler 3.11.3, WTForms 3.3.2, Flask-WTF 1.3.0, requests 2.34.2, email-validator 2.3.0, python-dotenv 1.2.4. Eight packages left the image (rich, markdown-it-py, mdurl, Pygments, pytz, six, docxcompose, babel); joserfc, which Authlib needs, was missing and is added. Added `requirements.lock`; section 4 is now generated from it. Images pinned to `python:3.12-alpine3.24` and `caddy:2.11-alpine`; Alpine 3.21, recorded here before, is out of support. Bootstrap 5.3.8, Bootstrap Icons 1.13.2, Chart.js 4.6.1. Added `scripts/upgrade.sh`. The scan commands use the image name Compose gives a `skerry` folder. |
 | 2026-11-24 | Skerry's own license changed from MIT to PolyForm-Noncommercial-1.0.0, with commercial use under a separate paid license (`COMMERCIAL.md`). No dependency change. |
+| 2026-12-17 | Application components table brought up to date: added the Splashtop, Jamf, briefing, assurance, snapshot, mail, ticketing, settings, and vulnerability report modules, the templates folder, and the SBOM build script and hook, none of which were listed. Added `tests/test_sbom.py` so the table cannot fall behind again. No dependency change. |
 ---
 
 *A machine-readable SPDX 2.3 JSON version of this document is kept at

@@ -247,7 +247,7 @@ Which fields go in the ticket is set by your administrator. Threat text, hosts, 
 
 ## 5. Reports
 
-Navigate to **Reports** in the left sidebar. All six reports and the Excel export are available to all roles. Click the **Reports** heading to collapse or expand the list; the sidebar remembers your choice in that browser, and the list always opens when you are on a report.
+Navigate to **Reports** in the left sidebar. All the reports and the Excel export are available to all roles. The three vulnerability reports (Remediation Leverage, Vulnerability Aging, Process Health) appear once Spotlight, Splashtop, or Jamf is configured. Click the **Reports** heading to collapse or expand the list; the sidebar remembers your choice in that browser, and the list always opens when you are on a report.
 
 ### One-Page Briefing
 
@@ -280,6 +280,26 @@ To clear a row, test the control and record the test date and result on the risk
 ### Reviews Due
 
 Two lists. **Past due:** active risks past their review date. A risk is due its review frequency after its last review (Monthly every 30 days, Quarterly every 90, Annually every 365); an acceptance sign-off counts as a review, and a risk never reviewed counts from the day it was identified. **Acceptances due:** accepted risks whose next review is within 30 days or already past, plus accepted risks with no review frequency, since an acceptance with no review date never expires on its own. The page also says how many active risks have no review frequency set; those never come due. The same rule drives the review-due emails.
+
+### Remediation Leverage
+
+Open Spotlight findings grouped by the fix that closes them, ranked by a **reward score**: the work at the top of the list buys down the most exposure. Each row shows how many findings, hosts, and CVEs the fix closes, how many of those findings are on CISA's Known Exploited Vulnerabilities list, how many internet-facing hosts it touches, and whether any of it is on a register risk. Suppressed findings are left out.
+
+The reward score is printed on the page. Every open finding the fix would close earns points for its severity (Critical 10, High 5, Medium 2, Low 1), multiplied by 3 if it is on CISA KEV, by 2 if Spotlight says it is actively used, by 2 if the host is internet-facing, and by 1.5 if the host is a Critical or High asset. **Per host** divides the score by the hosts the fix touches, as a rough stand-in for effort: a high per-host figure is a small job with a big payoff.
+
+Fixes overlap. A finding that lists two fixes counts under both, so the rows do not add up to the totals at the top. The "share of score" figure counts each finding once.
+
+Narrow the list with **Scope** (servers or workstations) and **Internet-facing only**, sort by any underlined column, and use **Export CSV** for the full list. Operators see **Elevate** on fixes that are not on the register; it opens the same pre-filled risk form as the Spotlight queue. A fix with no name yet shows its ID and product until the next Spotlight sync names it. Splashtop is not on this page, because its API reports CVEs by count, not by host or fix.
+
+### Vulnerability Aging
+
+How long open findings have been on our hosts, and how fast we close the ones we fix. Age runs from the day the scanner first saw the finding on our host, not the CVE's publish date. The page shows open findings by severity and age band, time to fix (median and 90th percentile for findings closed in the last 90 days, against the targets your admin has set), opened against closed by month, and the 25 longest open.
+
+Switch sources across the top. **Splashtop** and **Jamf** ages count from the first time Skerry synced the item, not when it appeared, so anything already there on the first sync looks younger than it is. Those tabs carry a warning and are never added to the Spotlight figures.
+
+### Process Health
+
+Not what is vulnerable, but whether our process is keeping up. Four panels: findings still waiting in New, by how long they have waited since entering the queue; findings Spotlight closed and then saw again, with the products that reopen most; hosts Falcon has not seen in over 30 days that still carry open findings; and the top ten fixes from Remediation Leverage that are not on any register risk.
 
 ### Daily Snapshot
 

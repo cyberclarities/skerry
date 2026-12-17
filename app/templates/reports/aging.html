@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Vulnerability Aging · Skerry{% endblock %}
+{% block breadcrumb %}Reports &rsaquo; Vulnerability Aging{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h5 class="fw-bold mb-1">Vulnerability Aging</h5>
+    <p class="text-muted small mb-0" style="max-width:62rem">
+      How long open {{ a.count_noun }} have been with us, and how fast we close the ones we fix.
+      Age runs from {{ a.age_from }}, not the CVE's publish date.
+    </p>
+  </div>
+  <nav class="btn-group btn-group-sm" aria-label="Source">
+    {% for key, label in sources.items() %}
+    <a href="{{ url_for('reports.aging', source=key) }}"
+       class="btn {{ 'btn-primary' if key == source else 'btn-outline-secondary' }}"
+       {% if key == source %}aria-current="page"{% endif %}>{{ label }}{{ "*" if key != 'spotlight' }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+{% if a.understated %}
+<div class="alert alert-warning py-2 small">
+  These ages count from the first time Skerry synced each item, not when it actually appeared. Anything already present
+  on our first sync looks younger than it is. Read them as "at least this old," and don't add them to the Spotlight numbers.
+</div>
+{% endif %}
+
+{% set g = a.grid %}
+{% set crit = a.critical_fix %}
+<div class="row g-3 mb-3">
+  {% set cards = [
+    ((g.oldest ~ ' days') if g.oldest is not none else '—', 'Oldest open', 'text-danger' if g.oldest and g.oldest > old_days else 'text-primary'),
+    ('{:,}'.format(g.over_old), 'Open over ' ~ old_days ~ ' days', 'text-danger' if g.over_old else 'text-success'),
+    ((crit.median|round|int ~ ' days') if crit else '—',
+     'Median fix, Critical' ~ (' (target ' ~ crit.target ~ ')' if crit and crit.target else ''),
+     'text-danger' if crit and crit.target and crit.median > crit.target else 'text-primary'),
+    ('{:+,}'.format(a.net_30), 'Net new, last 30 days', 'text-danger' if a.net_30 > 0 else 'text-success'),
+  ] %}
+  {% for value, label, colour in cards %}
+  {% if not (a.source == 'jamf' and loop.index == 3) %}
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card shadow-sm h-100"><div class="card-body py-3">
+      <div class="kpi-value {{ colour }}">{{ value }}</div>
+      <div class="kpi-label">{{ label }}</div>
+    </div></div>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<h6 class="fw-semibold">Open {{ a.count_noun }} by age</h6>
+<div class="card shadow-sm mb-4">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table table-sm small mb-0">
+      <thead>
+        <tr><th>{{ a.group_label }}</th>
+          {% for label in g.labels %}<th class="text-end">{{ label }}</th>{% endfor %}
+          <th class="text-end">Total</th></tr>
+      </thead>
+      <tbody>
+        {% for row in g.rows %}
+        {% set hot = row.group in ('CRITICAL', 'HIGH') or a.group_label != 'Severity' %}
+        <tr>
+          <th scope="row" class="fw-semibold bg-white" style="text-transform:none;letter-spacing:0;font-size:inherit">{{ row.group|capitalize if a.group_label == 'Severity' else row.group }}</th>
+          {% for n in row.cells %}
+          <td class="text-end {% if n and loop.index0 >= 3 %}{{ 'table-danger fw-semibold' if hot else 'table-warning' }}{% elif n and loop.index0 == 2 and hot %}table-warning{% endif %}">{{ '{:,}'.format(n) }}</td>
+          {% endfor %}
+          <td class="text-end fw-semibold">{{ '{:,}'.format(row.total) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ g.labels|length + 2 }}" class="text-center text-muted py-3">Nothing open.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if g.rows %}
+      <tfoot>
+        <tr class="table-light fw-semibold"><td>Total</td>
+          {% for n in g.col_totals %}<td class="text-end">{{ '{:,}'.format(n) }}</td>{% endfor %}
+          <td class="text-end">{{ '{:,}'.format(g.total) }}</td></tr>
+      </tfoot>
+      {% endif %}
+    </table>
+    </div>
+  </div>
+</div>
+{% if g.unknown %}<p class="small text-muted mt-n3 mb-4">{{ g.unknown }} open {{ a.count_noun }} have no first-seen date and are not counted above.</p>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Time to fix</h6>
+      <p class="small text-muted mb-2">{{ a.count_noun|capitalize }} closed in the last {{ window }} days, measured from first seen to closed.</p>
+      <table class="table table-sm small mb-1">
+        <thead><tr><th>{{ a.group_label }}</th><th class="text-end">Closed</th><th class="text-end">Median</th>
+          <th class="text-end">90th pct</th>{% if a.group_label == 'Severity' %}<th class="text-end">Target</th><th class="text-end">On time</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for r in a.fix_rows %}
+          <tr>
+            <td class="fw-semibold">{{ r.group|capitalize if a.group_label == 'Severity' else r.group }}</td>
+            <td class="text-end">{{ '{:,}'.format(r.closed) }}</td>
+            <td class="text-end">{{ r.median|round|int }} d</td>
+            <td class="text-end">{{ r.p90 }} d</td>
+            {% if a.group_label == 'Severity' %}
+            <td class="text-end">{{ (r.target ~ ' d') if r.target else '—' }}</td>
+            <td class="text-end {{ 'text-danger fw-semibold' if r.on_time is not none and r.on_time < 0.75 }}">{{ '{:.0%}'.format(r.on_time) if r.on_time is not none else '—' }}</td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-muted text-center py-2">Nothing closed in the last {{ window }} days.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if a.group_label == 'Severity' %}
+      <p class="small text-muted mb-0">Targets come from VULN_FIX_TARGETS. A closed date is the night the sync stopped seeing it open, so it can trail the patch by a day.</p>
+      {% endif %}
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h6 class="fw-semibold mb-1">Opened vs. closed by month</h6>
+      <p class="small text-muted mb-2">When the dark bar is taller, the backlog is growing.</p>
+      <div role="img" aria-label="Opened and closed {{ a.count_noun }} by month: {% for m in a.monthly %}{{ m.label }} {{ m.opened }} opened, {{ m.closed }} closed{{ '; ' if not loop.last }}{% endfor %}"
+           class="d-flex align-items-end gap-3 border-bottom px-2" style="height:150px">
+        {% for m in a.monthly %}
+        <div class="flex-fill d-flex justify-content-center align-items-end gap-1" style="height:140px" title="{{ m.label }}: {{ m.opened }} opened, {{ m.closed }} closed">
+          <div style="width:14px;height:{{ (m.opened_pct * 1.3)|round(1) }}px;background:#1a2744"></div>
+          <div style="width:14px;height:{{ (m.closed_pct * 1.3)|round(1) }}px;background:#86b0d8"></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-3 px-2 pt-1 small text-muted">
+        {% for m in a.monthly %}<span class="flex-fill text-center">{{ m.label }}{{ "*" if m.partial }}</span>{% endfor %}
+      </div>
+      <div class="d-flex gap-3 mt-2 small">
+        <span><span class="d-inline-block me-1" style="width:10px;height:10px;background:#1a2744"></span>Opened</span>
+        <span><span class="d-inline-block me-1" style="width:10px;height:10px;background:#86b0d8"></span>Closed</span>
+        <span class="text-muted">*month to date</span>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<h6 class="fw-semibold">Longest open</h6>
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table table-hover table-sm small mb-0">
+      {% if source == 'spotlight' %}
+      <thead><tr><th>CVE</th><th>Host</th><th>Product</th><th class="text-end">Days open</th><th>Severity</th><th>Flags</th><th>Fix</th></tr></thead>
+      <tbody>
+        {% for r in a.longest %}
+        <tr>
+          <td><a href="{{ url_for('ingest.cve_detail', cve_id=r.cve) }}" class="text-decoration-none">{{ r.cve }}</a></td>
+          <td>{% if r.aid %}<a href="{{ url_for('ingest.host_detail', aid=r.aid) }}" class="text-decoration-none">{{ r.host }}</a>{% else %}{{ r.host }}{% endif %}</td>
+          <td>{{ r.product or "—" }}</td>
+          <td class="text-end fw-semibold {{ 'text-danger' if r.days and r.days > old_days }}">{{ r.days }}</td>
+          <td>{{ r.severity or "—" }}</td>
+          <td>{% if r.kev %}<span class="badge bg-danger">KEV</span>{% endif %}
+              {% if r.internet %}<span class="badge text-bg-info">Internet</span>{% endif %}
+              {% if not r.kev and not r.internet %}<span class="text-muted">None</span>{% endif %}</td>
+          <td class="text-truncate" style="max-width:260px" title="{{ r.fix or '' }}">{{ r.fix or "—" }}</td>
+        </tr>
+        {% else %}<tr><td colspan="7" class="text-center text-muted py-3">Nothing open.</td></tr>{% endfor %}
+      </tbody>
+      {% elif source == 'splashtop' %}
+      <thead><tr><th>CVE</th><th class="text-end">Computers</th><th class="text-end">Days (at least)</th><th>Severity</th><th>Flags</th><th>Splashtop status</th></tr></thead>
+      <tbody>
+        {% for r in a.longest %}
+        <tr>
+          <td><a href="{{ url_for('splashtop.cve_detail', cve_id=r.cve) }}" class="text-decoration-none">{{ r.cve }}</a></td>
+          <td class="text-end">{{ r.computers }}</td>
+          <td class="text-end fw-semibold">{{ r.days }}</td>
+          <td>{{ r.severity or "—" }}</td>
+          <td>{% if r.kev %}<span class="badge bg-danger">KEV</span>{% else %}<span class="text-muted">None</span>{% endif %}</td>
+          <td>{{ r.status or "—" }}</td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="text-center text-muted py-3">Nothing open.</td></tr>{% endfor %}
+      </tbody>
+      {% else %}
+      <thead><tr><th>Computer</th><th>Check</th><th>Detail</th><th class="text-end">Days (at least)</th></tr></thead>
+      <tbody>
+        {% for r in a.longest %}
+        <tr><td>{{ r.computer }}</td><td>{{ r.check }}</td><td>{{ r.detail or "—" }}</td><td class="text-end fw-semibold">{{ r.days }}</td></tr>
+        {% else %}<tr><td colspan="4" class="text-center text-muted py-3">Nothing open.</td></tr>{% endfor %}
+      </tbody>
+      {% endif %}
+    </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

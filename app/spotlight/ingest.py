@@ -60,6 +60,7 @@ from ..models_spotlight import (
     SpotlightDeletion,
     SpotlightFinding,
     SpotlightHost,
+    SpotlightRemediation,
     SpotlightSyncRun,
 )
 from .client import FalconSpotlightClient, SpotlightError, parse_ts
@@ -69,6 +70,12 @@ log = logging.getLogger(__name__)
 COMMIT_EVERY = 500  # rows between commits -- bounded memory, bounded rollback
 OPEN = ("open", "reopen")
 DEFAULT_SEVERITIES = ("CRITICAL", "HIGH")
+
+
+# Key in a run's run_seen dict for the fix ids already written this run, so
+# a fix shared by thousands of findings is looked up once per sync, not once
+# per finding. Not a tuple, so it cannot collide with a host+CVE key.
+_REMEDIATIONS_SEEN = "remediations-seen"
 
 
 def record_key(record):
@@ -262,6 +269,9 @@ def upsert_finding(record, host, run_seen=None):
         finding.product_name_version = _join(products, limit=500)
     if rem_ids:
         finding.remediation_ids = _join(sorted(set(rem_ids)))
+    upsert_remediations(rem_entities,
+                        run_seen.setdefault(_REMEDIATIONS_SEEN, set())
+                        if run_seen is not None else None)
     if rem_entities:
         finding.remediation_title = _join([e.get("title") for e in rem_entities])
         finding.remediation_action = _join([e.get("action") for e in rem_entities], limit=4000)
@@ -304,6 +314,35 @@ def upsert_finding(record, host, run_seen=None):
     elif action == "updated" and not was_open and finding.is_open:
         action = "reopened"
     return finding, action
+
+
+def upsert_remediations(entities, seen=None):
+    """Record each remediation entity's name against its id.
+
+    The finding row keeps fix ids and fix titles in separate comma lists
+    that do not line up, so this table is the only place an id gets its
+    name. `seen`, when given, is the set of ids already written this run;
+    each id is written once per run. Entities without an id are skipped:
+    there is nothing to key them on.
+    """
+    for entity in entities or []:
+        if not isinstance(entity, dict):
+            continue
+        rem_id = str(entity.get("id") or "").strip()[:255]
+        if not rem_id or (seen is not None and rem_id in seen):
+            continue
+        row = SpotlightRemediation.query.filter_by(rem_id=rem_id).first()
+        if row is None:
+            row = SpotlightRemediation(rem_id=rem_id)
+            db.session.add(row)
+        row.reference = (str(entity.get("reference") or "").strip()[:255]
+                         or row.reference)
+        row.title = entity.get("title") or row.title
+        row.action = entity.get("action") or row.action
+        row.link = entity.get("link") or row.link
+        row.last_seen_at = _utcnow()
+        if seen is not None:
+            seen.add(rem_id)
 
 
 # -- orchestration ------------------------------------------------------------

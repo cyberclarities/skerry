@@ -219,6 +219,17 @@
       <a href="{{ url_for('reports.reviews') }}" class="{{ 'active' if request.endpoint == 'reports.reviews' }}">
         <i class="bi bi-calendar-check"></i> Reviews Due
       </a>
+      {% if spotlight_configured or splashtop_enabled or jamf_enabled %}
+      <a href="{{ url_for('reports.leverage') }}" class="{{ 'active' if request.endpoint == 'reports.leverage' }}">
+        <i class="bi bi-tools"></i> Remediation Leverage
+      </a>
+      <a href="{{ url_for('reports.aging') }}" class="{{ 'active' if request.endpoint == 'reports.aging' }}">
+        <i class="bi bi-hourglass-split"></i> Vulnerability Aging
+      </a>
+      <a href="{{ url_for('reports.process_health') }}" class="{{ 'active' if request.endpoint == 'reports.process_health' }}">
+        <i class="bi bi-heart-pulse"></i> Process Health
+      </a>
+      {% endif %}
       <a href="{{ url_for('exports.export_excel') }}">
         <i class="bi bi-file-earmark-excel"></i> Excel Export
       </a>
