@@ -62,6 +62,7 @@ LEVERAGE_SORTS = {
     "kev": lambda r: r["kev"],
 }
 TOP_N = 10           # "top fixes" for the share-of-score figure and Process Health
+BRIEFING_FIXES = 5   # rows in the briefing's Go deeper table
 NO_FIX = ""          # bucket for findings Spotlight lists no fix for
 
 # -- Ages -----------------------------------------------------------------------
@@ -409,15 +410,23 @@ def _window_start(today, days):
     return datetime.combine(today - timedelta(days=days), datetime.min.time())
 
 
+def spotlight_fix_times(today, targets):
+    """Median and 90th-percentile days to fix, by severity, for Spotlight
+    findings closed in the last FIX_WINDOW_DAYS. Expired findings are not
+    fixes and are left out."""
+    F = SpotlightFinding
+    since = _window_start(today, FIX_WINDOW_DAYS)
+    closed = (db.session.query(F.cve_severity, F.created_timestamp, F.closed_timestamp)
+              .filter(F.spotlight_status == "closed", F.closed_timestamp >= since))
+    return _fix_times(((_sev(s), a, b) for s, a, b in closed), targets, SEVERITY_ORDER)
+
+
 def _aging_spotlight(today, targets):
     F = SpotlightFinding
     open_rows = db.session.query(F.cve_severity, F.created_timestamp).filter(*_spotlight_open())
     grid = _grid(((_sev(s) or "UNKNOWN", c) for s, c in open_rows), today, SEVERITY_ORDER)
 
-    since = _window_start(today, FIX_WINDOW_DAYS)
-    closed = (db.session.query(F.cve_severity, F.created_timestamp, F.closed_timestamp)
-              .filter(F.spotlight_status == "closed", F.closed_timestamp >= since))
-    fix_rows = _fix_times(((_sev(s), a, b) for s, a, b in closed), targets, SEVERITY_ORDER)
+    fix_rows = spotlight_fix_times(today, targets)
 
     start = datetime.combine(_month_starts(today)[0], datetime.min.time())
     opened_dts = [r[0] for r in db.session.query(F.created_timestamp)
@@ -589,4 +598,38 @@ def health(today=None):
         "stale": stale, "stale_count": len(stale_all),
         "stale_findings": sum(r.n for r in stale_all),
         "unregistered": unregistered, "top_n": len(lev["top"]),
+    }
+
+
+# -- The one-page briefing -----------------------------------------------------------
+def plain_fix_name(row):
+    """A fix as a trustee should read it: its name, or the product it updates.
+    Never a bare remediation ID."""
+    if row.get("title"):
+        return row["title"]
+    if row.get("products"):
+        return f"the {row['products'][0]} update"
+    return "an unnamed fix"
+
+
+def briefing_summary(targets=None, today=None):
+    """What the briefing carries from the vulnerability reports: the single
+    fix that closes the most exposure, the top few for its second page, how
+    many of the top fixes are not on the register, and time to fix against
+    target for Critical and High."""
+    today = today or date.today()
+    lev = leverage()
+    times = {r["group"]: r for r in spotlight_fix_times(today, targets or {})}
+    top_fixes = [{
+        "name": plain_fix_name(r), "findings": r["findings"], "hosts": r["hosts"],
+        "kev": r["kev"], "internet_hosts": r["internet_hosts"],
+        "risks": [k["ref"] for k in r["risks"]],
+    } for r in lev["top"][:BRIEFING_FIXES]]
+    return {
+        "top_fixes": top_fixes,
+        "top_fix": lev["top"][0] if lev["top"] else None,
+        "unregistered": sum(1 for r in lev["top"] if not r["risks"]),
+        "top_n": len(lev["top"]),
+        "fix_times": [times[s] for s in ("CRITICAL", "HIGH") if s in times],
+        "window": FIX_WINDOW_DAYS,
     }

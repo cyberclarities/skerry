@@ -1,4 +1,5 @@
-"""The one-page Cyber Risk Briefing: every sentence matches the figures."""
+"""The Cyber Risk Briefing: every sentence matches the figures, and it
+prints as two pages, the brief and Go deeper."""
 
 import os
 import re
@@ -233,3 +234,98 @@ def test_reporting_window_sets_comparison_and_trend(app):
     html = get("?period=bogus")    # falls back to 30 days
     assert "down from 2 a month ago" in _text(html, "headline")
     assert "<span>30 days</span>" in html
+
+
+# -- What the briefing carries from the vulnerability reports ------------------------
+def test_briefing_names_the_top_fix_and_the_fixes_off_the_register(app):
+    from test_vuln_reports import _seed
+    _seed(app)
+    html = _page(app)
+    # r1 closes the most (CVE-1 Critical KEV internet-facing, plus CVE-2) and is on SKR-001.
+    assert ("Top fix: =Upgrade nginx to 1.27.3. Closes 2 findings on 2 hosts "
+            "(1 known-exploited).") in html
+    assert "Not on the register." not in html
+    # r2 and r3 are not on any risk.
+    assert "Register 2 of the top 3 fixes so their exposure has an owner." in html
+    assert 'id="unregistered"' in html and "Top 3 fixes not on register" in html
+
+
+def test_overdue_work_outranks_the_register_line(app):
+    """Three slots: the register line waits behind committed work that is late."""
+    from test_vuln_reports import _seed
+    _seed(app)
+    _risk(app, likelihood=2, impact=2, due_date=ago(5))
+    html = _page(app)
+    nxt = html[html.index("What's next"):]
+    assert "Close or re-plan 1 overdue remediation action." in nxt
+    assert nxt.index("Top fix:") < nxt.index("overdue") < nxt.index("Register 2 of the top 3")
+
+
+def test_the_off_register_count_is_not_added_to_need_action(app):
+    """The Need action comparison comes from snapshots that never recorded it."""
+    import re as _re
+    from test_vuln_reports import _seed
+    _seed(app)
+    html = _page(app)
+    tiles = html[html.index('class="attn"'):html.index('id="unregistered"')]
+    total = sum(int(n) for n in _re.findall(r'class="n [a-z]+">(\d+)<', tiles))
+    kpi = html[html.index("Need action") - 200:html.index("Need action")]
+    assert int(_re.findall(r'>(\d+)</div>', kpi)[-1]) == total
+
+
+def test_time_to_fix_is_measured_against_the_target(app):
+    from test_vuln_reports import _seed
+    _seed(app)
+    html = _page(app)
+    line = _text(html, "fix-time")
+    # CVE-7 (Critical) and CVE-6 (High) each took 20 days; targets 15 and 30.
+    assert line == "Fix time (90-day median): Critical 20 days (target 15) · High 20 (target 30)"
+    assert 'style="color:var(--red);font-weight:bold">20 days' in html
+    assert 'style="color:var(--red);font-weight:bold">20<' not in html   # High is on target
+
+
+def test_an_unnamed_fix_reads_as_its_product_never_an_id():
+    from app.vuln_reports import plain_fix_name
+    assert plain_fix_name({"title": "Upgrade X", "products": ["X 1"]}) == "Upgrade X"
+    assert plain_fix_name({"title": None, "products": ["7-Zip 19.00"]}) == "the 7-Zip 19.00 update"
+    assert plain_fix_name({"title": None, "products": [], "rem_id": "rem-1"}) == "an unnamed fix"
+
+
+def test_no_spotlight_data_adds_nothing(app):
+    _risk(app, likelihood=2, impact=2)
+    html = _page(app)
+    assert 'id="fix-time"' not in html and 'id="unregistered"' not in html
+    assert "Top fix" not in html
+
+
+def test_two_sheets_the_brief_then_go_deeper(app):
+    from test_vuln_reports import _seed
+    _seed(app)
+    from app.briefing import TITLE_CHARS
+    long_title = ("Ransomware deployed through an unpatched internet-facing VPN appliance "
+                  "at the main office during a long holiday weekend with no on-call coverage")
+    assert len(long_title) > TITLE_CHARS > 64
+    _risk(app, likelihood=5, impact=5, threat_description=long_title)
+    html = _page(app)
+    assert html.count('class="sheet"') == 2
+    assert ".sheet + .sheet { break-before: page; }" in html
+    first, second = html.split('id="go-deeper"')
+    # Page 1 is the brief; the detail tables live on page 2.
+    assert "What's next" in first and "Needs attention" in first
+    assert "Top risks after controls" in second and "Top risks after controls" not in first
+    # Titles get room on page 2: the 64-character cut is gone, 110 is the line.
+    assert long_title[:TITLE_CHARS] + "..." in second
+    fixes = second[second.index('id="top-fixes"'):second.index('id="fix-times"')]
+    assert "=Upgrade nginx to 1.27.3" in fixes and "SKR-001" in fixes
+    assert "the nginx 1.24.0 update" in fixes and '<td class="no">No</td>' in fixes
+    times = second[second.index('id="fix-times"'):]
+    assert "Slowest 1 in 10" in times and "15 days" in times
+    assert "Terms." in second and "Terms." not in first
+
+
+def test_go_deeper_without_spotlight_is_just_the_risks(app):
+    _risk(app, likelihood=2, impact=2)
+    html = _page(app)
+    second = html.split('id="go-deeper"')[1]
+    assert 'id="top-fixes"' not in second and 'id="fix-times"' not in second
+    assert "Go deeper on page 2: the top risks." in html

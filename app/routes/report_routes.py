@@ -140,8 +140,8 @@ def controls():
 @reports_bp.route("/briefing")
 @login_required
 def briefing():
-    """The one-page Cyber Risk Briefing, live from the register. Prints on
-    one Letter page; see app/briefing.py.
+    """The Cyber Risk Briefing, live from the register. Prints on two Letter
+    pages: the brief, then Go deeper. See app/briefing.py.
 
     ?period= takes 30d, 3m, 6m or 12m, the same windows as Cairn's leadership
     report. Anything else falls back to 30 days."""

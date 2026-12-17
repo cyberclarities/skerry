@@ -1,10 +1,13 @@
-"""The one-page Cyber Risk Briefing, built live from the register.
+"""The Cyber Risk Briefing, built live from the register.
 
-Written for executives and trustees on the same page, in Smart Brevity
-order: a headline with its number, why it matters, four figures with their
+Two Letter pages. The first is the brief, written to stand alone for
+executives and trustees, in Smart Brevity order: a headline with its number, why it matters, four figures with their
 change over the reporting window, two charts, how we are treating the risks,
-how long open vulnerabilities have been on our hosts, what needs attention, the top risks,
-and what's next.
+how long open vulnerabilities have been on our hosts and how fast we fix them,
+what needs attention, and what's next. The second page is "Go deeper":
+the top risks, the top fixes, and time to fix against target. The vulnerability
+figures come from the same code as the Remediation Leverage and
+Vulnerability Aging reports (app/vuln_reports.py), so the two never disagree.
 
 Every sentence here is generated from the figures beside it, so the page
 never claims more than the data shows: "nothing waiting" appears only when
@@ -37,6 +40,7 @@ PERIODS = (
 PERIOD_KEYS = tuple(p[0] for p in PERIODS)
 DEFAULT_PERIOD = "30d"   # what the page showed before the choice existed
 TOP_RISKS = 5
+TITLE_CHARS = 110  # two lines in the full-width top-risks table on page 2
 
 # Colors from the PB-000 template (its theme accents for the ratings). No yellow.
 RAG_COLORS = {"RED": "#C00000", "AMBER": "#E97132", "GREEN": "#196B24", "UNKNOWN": "#7F7F7F"}
@@ -231,6 +235,13 @@ def build_briefing(period=DEFAULT_PERIOD):
     ]
     waiting = sum(n for _l, n in tiles)
 
+    # From the vulnerability reports. Shown on its own line under Needs
+    # attention, not added into `waiting`: the "Need action" comparison comes
+    # from snapshots that never recorded it, and adding it would show a jump
+    # that is only the new count arriving.
+    from app import vuln_reports
+    vuln = vuln_reports.briefing_summary(current_app.config.get("VULN_FIX_TARGETS") or {}, today)
+
     snapshots = (RegisterSnapshot.query
                  .filter(RegisterSnapshot.snapshot_date >= start)
                  .order_by(RegisterSnapshot.snapshot_date).all())
@@ -277,6 +288,16 @@ def build_briefing(period=DEFAULT_PERIOD):
     if att["kev_past_due"]:
         n = att["kev_past_due"]
         actions.append(f"Patch {n} known-exploited vulnerabilit{_s(n, 'y', 'ies')} past the CISA date.")
+    fix = vuln["top_fix"]
+    if fix:
+        line = (f"Top fix: {vuln_reports.plain_fix_name(fix)}. Closes {fix['findings']} "
+                f"finding{_s(fix['findings'])} on {fix['hosts']} host{_s(fix['hosts'])}")
+        if fix["kev"]:
+            line += f" ({fix['kev']} known-exploited)"
+        line += "."
+        if not fix["risks"]:
+            line += " Not on the register."
+        actions.append(line)
     if att["overdue_actions"]:
         n = att["overdue_actions"]
         actions.append(f"Close or re-plan {n} overdue remediation action{_s(n)}.")
@@ -286,14 +307,20 @@ def build_briefing(period=DEFAULT_PERIOD):
     if att["acceptances_due"]:
         n = att["acceptances_due"]
         actions.append(f"Re-confirm or end {n} risk acceptance{_s(n)} coming due.")
+    # Last: Needs attention already shows this count, and committed work that
+    # is overdue matters more to this reader than register coverage.
+    unreg = vuln["unregistered"]
+    # The top-fix line already says when it is the only one off the register.
+    if unreg and not (unreg == 1 and fix and not fix["risks"]):
+        actions.append(f"Register {unreg} of the top {vuln['top_n']} fixes so their exposure has an owner.")
 
     # ── Top risks: highest after controls, then before ──
     top = sorted(active, key=lambda r: (r.residual_risk_score or 0, r.inherent_risk_score or 0),
                  reverse=True)[:TOP_RISKS]
     top_rows = [dict(
         risk=r,
-        title=((r.threat_description or r.asset_system or "Untitled").strip()[:64]
-               + ("..." if len((r.threat_description or r.asset_system or "")) > 64 else "")),
+        title=((r.threat_description or r.asset_system or "Untitled").strip()[:TITLE_CHARS]
+               + ("..." if len((r.threat_description or r.asset_system or "")) > TITLE_CHARS else "")),
         unproven=assurance.control_assurance(r, today) in assurance.UNPROVEN,
     ) for r in top]
 
@@ -329,6 +356,7 @@ def build_briefing(period=DEFAULT_PERIOD):
         heatmap=_heatmap(active, red_t, amber_t),
         treatment=_treatment(active),
         aging=_vuln_aging(today),
+        vuln=vuln,
         elevate_after=ELEVATE_AFTER_DAYS,
         rag_colors=RAG_COLORS,
         periods=[(p[0], p[1]) for p in PERIODS],

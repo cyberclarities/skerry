@@ -25,6 +25,7 @@
     body { background: #fff; }
     .toolbar { display: none; }
     .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    .sheet + .sheet { break-before: page; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 
@@ -78,12 +79,21 @@
   .next { border-left: 4pt solid var(--blue); padding: 5pt 10pt; background: #F7FAFD; margin-bottom: 7pt; }
   .next ol { margin: 0; padding-left: 14pt; font-size: 9.5pt; line-height: 1.45; }
   .foot { border-top: 1px solid var(--rule); padding-top: 5pt; font-size: 7pt; color: var(--gray); line-height: 1.4; }
+  .row.close { grid-template-columns: 150pt 1fr; }
+  .row.close .next { margin-bottom: 0; }
+  .cont { font-size: 7.5pt; text-align: right; margin-top: 2pt; }
+  .band { border-bottom: 2pt solid var(--banner); padding-bottom: 4pt; margin-bottom: 9pt; display: flex; justify-content: space-between; align-items: flex-end; }
+  .band b { color: var(--banner); font-size: 11pt; letter-spacing: .04em; }
+  .band span { font-size: 8pt; color: var(--gray); }
+  .deep { margin-bottom: 12pt; }
+  table.top td.r, table.top th.r { text-align: right; }
+  table.top td.no { color: var(--red); font-weight: bold; }
 </style>
 </head>
 <body>
 <div class="toolbar">
   <a href="{{ url_for('dashboard.index') }}">&larr; Dashboard</a>
-  <span class="muted">Prints on one Letter page. Use Print, then Save as PDF to send it.</span>
+  <span class="muted">Prints on two Letter pages: the brief, then Go deeper. Use Print, then Save as PDF to send it.</span>
   <div class="period" aria-label="Reporting window">
     {% for key, name in b.periods %}
       {% if key == b.period %}<span>{{ name }}</span>
@@ -201,45 +211,106 @@
       </div>
       {% if ag.unknown %}<div class="muted" style="font-size:7pt">{{ ag.unknown }} more with no first-seen date from Spotlight.</div>{% endif %}
       {% else %}<p class="muted" style="margin:0">No open Critical or High findings from Spotlight.</p>{% endif %}
+      {% set ft = b.vuln.fix_times %}
+      {% if ag.total or ft %}
+      <div style="font-size:7.5pt;margin-top:3pt" id="fix-time">
+        {% if ft %}<b>Fix time</b> ({{ b.vuln.window }}-day median):
+        {% for r in ft %}{{ r.group|capitalize }}
+          <span {% if r.target and r.median > r.target %}style="color:var(--red);font-weight:bold"{% endif %}>{{ r.median|round|int }}{{ " days" if loop.first }}</span>{% if r.target %} (target {{ r.target }}){% endif %}{{ " ·" if not loop.last }}
+        {% endfor %}
+        {% else %}<span class="muted">Nothing Critical or High fixed in the last {{ b.vuln.window }} days.</span>{% endif %}
+      </div>
+      {% endif %}
     </div>
   </div>
 
-  <div class="row lists">
+  <div class="row close">
     <div class="panel">
       <p class="label">Needs attention</p>
       <table class="attn">
         {% for label, n in b.tiles %}
         <tr><td>{{ label }}</td><td class="n {{ 'hot' if n else 'zero' }}">{{ n }}</td></tr>
         {% endfor %}
+        {% if b.vuln.top_n %}
+        <tr id="unregistered"><td style="border-top:1px solid var(--line)">Top {{ b.vuln.top_n }} fixes not on register</td>
+          <td class="n {{ 'hot' if b.vuln.unregistered else 'zero' }}" style="border-top:1px solid var(--line)">{{ b.vuln.unregistered }}</td></tr>
+        {% endif %}
       </table>
     </div>
-    <div class="panel">
-      <p class="label">Top risks after controls</p>
-      <table class="top">
-        <tr><th>Risk</th><th>What it is</th><th>Owner</th><th>Rating</th></tr>
-        {% for row in b.top_rows %}
-        {% set r = row.risk %}
-        <tr>
-          <td class="nw"><b>{{ r.risk_id }}</b></td>
-          <td>{{ row.title }}{% if row.unproven %} <span class="flag">· controls unproven</span>{% endif %}</td>
-          <td>{{ r.risk_owner or "Unassigned" }}</td>
-          <td class="nw"><span class="pill" style="background:{{ b.rag_colors.get(r.rag_status, '#7F7F7F') }}">{{ r.rag_status }}</span> {{ r.residual_risk_score if r.residual_risk_score is not none else "" }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="4" class="muted">No active risks.</td></tr>
-        {% endfor %}
-      </table>
+    <div class="next">
+      <p class="label">What's next</p>
+      {% if b.actions %}
+      <ol>{% for a in b.actions %}<li>{{ a }}</li>{% endfor %}</ol>
+      {% else %}
+      <p style="margin:0;font-size:9.5pt">Nothing is waiting on a decision. Keep reviews and control tests on schedule.</p>
+      {% endif %}
     </div>
+  </div>
+  <div class="cont muted">Go deeper on page 2: the top risks{{ ", the top fixes, and how fast we fix them" if b.vuln.top_n or b.vuln.fix_times }}.</div>
+</div>
+
+<div class="sheet" id="go-deeper">
+  <div class="band"><b>CYBER RISK BRIEFING · GO DEEPER</b><span>As of {{ b.as_of }} · Window: last {{ b.period_name }}</span></div>
+
+  <div class="deep">
+    <p class="label">Top risks after controls</p>
+    <table class="top">
+      <tr><th>Risk</th><th>What it is</th><th>Owner</th><th>Rating</th></tr>
+      {% for row in b.top_rows %}
+      {% set r = row.risk %}
+      <tr>
+        <td class="nw"><b>{{ r.risk_id }}</b></td>
+        <td>{{ row.title }}{% if row.unproven %} <span class="flag">· controls unproven</span>{% endif %}</td>
+        <td>{{ r.risk_owner or "Unassigned" }}</td>
+        <td class="nw"><span class="pill" style="background:{{ b.rag_colors.get(r.rag_status, '#7F7F7F') }}">{{ r.rag_status }}</span> {{ r.residual_risk_score if r.residual_risk_score is not none else "" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No active risks.</td></tr>
+      {% endfor %}
+    </table>
   </div>
 
-  <div class="next">
-    <p class="label">What's next</p>
-    {% if b.actions %}
-    <ol>{% for a in b.actions %}<li>{{ a }}</li>{% endfor %}</ol>
-    {% else %}
-    <p style="margin:0;font-size:9.5pt">Nothing is waiting on a decision. Keep reviews and control tests on schedule.</p>
-    {% endif %}
+  {% if b.vuln.top_fixes %}
+  <div class="deep" id="top-fixes">
+    <p class="label">Top fixes: the patches that close the most exposure</p>
+    <table class="top">
+      <tr><th>Fix</th><th class="r">Findings</th><th class="r">Hosts</th><th class="r">Known-exploited</th>
+        <th class="r">Internet-facing hosts</th><th>On the register</th></tr>
+      {% for f in b.vuln.top_fixes %}
+      <tr>
+        <td>{{ f.name }}</td>
+        <td class="r">{{ '{:,}'.format(f.findings) }}</td>
+        <td class="r">{{ '{:,}'.format(f.hosts) }}</td>
+        <td class="r">{{ f.kev }}</td>
+        <td class="r">{{ f.internet_hosts }}</td>
+        {% if f.risks %}<td class="nw">{{ f.risks|join(", ") }}</td>{% else %}<td class="no">No</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </table>
+    <div class="muted" style="font-size:7pt;margin-top:3pt">Ranked by severity, weighted toward known-exploited findings, internet-facing hosts, and critical assets. A finding a fix shares with another counts under both.</div>
   </div>
+  {% endif %}
+
+  {% if b.vuln.fix_times %}
+  <div class="deep" id="fix-times">
+    <p class="label">How fast we fix vulnerabilities, last {{ b.vuln.window }} days</p>
+    <table class="top">
+      <tr><th style="width:30%">Severity</th><th class="r" style="width:14%">Fixed</th><th class="r" style="width:14%">Typical (median)</th>
+        <th class="r" style="width:14%">Slowest 1 in 10</th><th class="r" style="width:14%">Target</th><th class="r" style="width:14%">On time</th></tr>
+      {% for r in b.vuln.fix_times %}
+      <tr>
+        <td><b>{{ r.group|capitalize }}</b></td>
+        <td class="r">{{ '{:,}'.format(r.closed) }}</td>
+        <td class="r {{ 'no' if r.target and r.median > r.target }}">{{ r.median|round|int }} days</td>
+        <td class="r">{{ r.p90 }} days</td>
+        <td class="r">{{ (r.target ~ ' days') if r.target else 'Not set' }}</td>
+        <td class="r">{{ '{:.0%}'.format(r.on_time) if r.on_time is not none else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <div class="muted" style="font-size:7pt;margin-top:3pt">Measured from the day the scanner first saw a finding on our host to the night it stopped seeing it.</div>
+  </div>
+  {% endif %}
 
   <div class="foot">
     <b>Terms.</b> RAG: the Red, Amber, Green rating of a risk after its controls. Controls tested: tested and passed in the last

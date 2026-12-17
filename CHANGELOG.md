@@ -18,6 +18,17 @@ kept in `app/version.py`; see that file for how to release a new one.
   age from Skerry's first sync and say so.
 - **Process Health.** Triage backlog, reopened findings, stale hosts still
   holding findings, and top fixes with no register risk.
+- **One-Page Briefing is now two pages: the brief, then Go deeper.**
+  Page 1 stands alone. What's next names the single fix that closes the
+  most exposure, and says if it is not on the register. The vulnerability
+  panel adds median time to fix for Critical and High against target.
+  Needs attention adds how many of the top ten fixes are not on the
+  register, kept out of "Need action" so its comparison with older
+  snapshots stays true. Page 2 has the top five risks with titles up to
+  110 characters, the top five fixes and whether each is on the register,
+  and time to fix against target. With a month of history, three next
+  steps and five long risk titles, the old single page ran about a
+  quarter inch onto a second sheet; each page now has room to spare.
 - **Fix names.** A new table, `spotlight_remediations`, keeps each
   Spotlight fix's name against its ID. It fills on the next sync; until
   then the report shows the ID and product.

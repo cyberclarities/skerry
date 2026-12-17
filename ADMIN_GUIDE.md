@@ -126,7 +126,8 @@ skerry/
 │   ├── templates/          Jinja2 HTML templates
 │   ├── static/             CSS, JS, fonts, Word templates for the action request
 │   ├── assurance.py        Shared rules: review dates, control testing, needs attention
-│   ├── briefing.py         The One-Page Briefing
+│   ├── briefing.py         The One-Page Briefing (prints as the brief plus Go deeper)
+│   ├── vuln_reports.py     Remediation Leverage, Vulnerability Aging, Process Health
 │   ├── snapshots.py        The daily register snapshot
 │   ├── action_request.py   Risk Action Request documents
 │   ├── config.py           Configuration class (reads from env)
