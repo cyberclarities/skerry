@@ -19,7 +19,7 @@
   <form method="get" class="d-flex flex-wrap align-items-center gap-2 small">
     <input type="hidden" name="sort" value="{{ sort }}">
     <label class="d-flex align-items-center gap-1">Scope
-      <select name="scope" class="form-select form-select-sm" onchange="this.form.submit()">
+      <select name="scope" class="form-select form-select-sm" data-autosubmit>
         {% for key, pair in scopes.items() %}
         <option value="{{ key }}" {{ 'selected' if key == scope }}>{{ pair[0] }}</option>
         {% endfor %}
@@ -27,7 +27,7 @@
     </label>
     <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" name="internet" value="1" id="lev-internet"
-             {{ 'checked' if internet_only }} onchange="this.form.submit()">
+             {{ 'checked' if internet_only }} data-autosubmit>
       <label class="form-check-label" for="lev-internet">Internet-facing only</label>
     </div>
     <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></noscript>

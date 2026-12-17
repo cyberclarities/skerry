@@ -56,7 +56,7 @@
   <div class="mb-3">
     <label for="{{ name }}" class="form-label fw-semibold small mb-1">{{ label }}</label>
     <select class="form-select form-select-sm" id="{{ name }}" name="{{ name }}"
-            onchange="updateScores()">
+            data-score-input>
       <option value="">— Select —</option>
       {% for val, lbl in labels_dict.items() %}
         <option value="{{ val }}" {{ "selected" if current == val }}>{{ val }} — {{ lbl }}</option>
@@ -216,8 +216,7 @@
         <div class="card-body">
           <div class="mb-3">
             <label for="nist_csf_function" class="form-label fw-semibold small mb-1">Function</label>
-            <select class="form-select form-select-sm" id="nist_csf_function" name="nist_csf_function"
-                    onchange="loadNISTCategories(this.value)">
+            <select class="form-select form-select-sm" id="nist_csf_function" name="nist_csf_function">
               <option value="">— Select —</option>
               {% for code, name in nist_functions %}
               <option value="{{ code }}" {{ "selected" if risk and risk.nist_csf_function == code }}>
@@ -228,8 +227,7 @@
           </div>
           <div class="mb-3">
             <label for="nist_csf_category" class="form-label fw-semibold small mb-1">Category</label>
-            <select class="form-select form-select-sm" id="nist_csf_category" name="nist_csf_category"
-                    onchange="loadNISTSubcategories(this.value)">
+            <select class="form-select form-select-sm" id="nist_csf_category" name="nist_csf_category">
               <option value="">— Select Function first —</option>
               {% if risk and risk.nist_csf_category %}
               {% for code, name, fc in nist_categories if fc == risk.nist_csf_function %}
@@ -276,7 +274,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 const reductions = {1: 0.10, 2: 0.25, 3: 0.35, 4: 0.50, 5: 0.65};
 
 function updateScores() {
@@ -324,5 +322,17 @@ async function loadNISTSubcategories(catCode) {
     subSel.innerHTML += `<option value="${s.code}">${s.code} — ${s.desc.substring(0, 60)}…</option>`;
   });
 }
+
+// Wired here, not in onchange attributes: the Content-Security-Policy runs
+// only scripts that carry the page's nonce, and inline handlers cannot.
+document.querySelectorAll('[data-score-input]').forEach(function (el) {
+  el.addEventListener('change', updateScores);
+});
+document.getElementById('nist_csf_function').addEventListener('change', function () {
+  loadNISTCategories(this.value);
+});
+document.getElementById('nist_csf_category').addEventListener('change', function () {
+  loadNISTSubcategories(this.value);
+});
 </script>
 {% endblock %}

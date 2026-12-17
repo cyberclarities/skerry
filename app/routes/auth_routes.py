@@ -54,6 +54,7 @@ def login():
             user.last_login = datetime.now(timezone.utc)
             db.session.commit()
             login_user(user, remember=remember)
+            _audit("sign-in", user, "local password")
             next_page = _safe_next(request.args.get("next", ""))
             return redirect(next_page)
 
@@ -68,9 +69,20 @@ def login():
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    _audit("sign-out", current_user)
     logout_user()
     flash("You have been logged out.", "info")
     return redirect(url_for("auth.login"))
+
+
+def _audit(event, user, detail=None):
+    """One AUDIT line per sign-in, sign-out, and SSO account change, in the
+    same shape as the database download line, so one search finds them all.
+    REVIEW-2026-12-17.md 2.4."""
+    current_app.logger.warning(
+        "AUDIT %s by %s (user id %s, role %s)%s from %s",
+        event, user.username or user.email, user.id, user.role,
+        f", {detail}" if detail else "", request.remote_addr)
 
 
 # ── OIDC flow ────────────────────────────────────────────────────────────────
@@ -135,6 +147,16 @@ def oidc_callback():
             email,
         )
 
+    from app import oidc_groups_configured, oidc_tenant_is_shared
+    if (not oidc_groups_configured(current_app.config)
+            and oidc_tenant_is_shared(current_app.config.get("OIDC_DISCOVERY_URL"))):
+        current_app.logger.error(
+            "OIDC login refused for %s: multi-tenant discovery URL with no group "
+            "mapping would admit any Microsoft account.", email)
+        flash("SSO sign-in is not set up safely on this server. Contact an "
+              "administrator.", "danger")
+        return redirect(url_for("auth.login"))
+
     role = _role_from_groups(groups, current_app.config)
     if role is None:
         current_app.logger.warning(
@@ -147,6 +169,7 @@ def oidc_callback():
         )
         return redirect(url_for("auth.login"))
 
+    created = False
     user = User.query.filter_by(oidc_sub=sub).first()
     if not user:
         user = User.query.filter_by(email=email).first()
@@ -174,6 +197,15 @@ def oidc_callback():
                 return redirect(url_for("auth.login"))
             user.oidc_sub = sub
         else:
+            created = True
+            # Display names must be unique (they grant owner rights), and the
+            # IdP's name claim is not. A clash takes the email as a suffix,
+            # which is unique; an admin can tidy it on the Users page.
+            if User.name_taken(name):
+                current_app.logger.warning(
+                    "OIDC sign-up for %s: display name %r is taken; using the "
+                    "email to keep it unique.", email, name)
+                name = f"{name} ({email})"
             user = User(email=email, name=name, oidc_sub=sub, role=role, is_active=True)
             db.session.add(user)
 
@@ -181,6 +213,7 @@ def oidc_callback():
         flash("Your account is disabled. Contact an administrator.", "danger")
         return redirect(url_for("auth.login"))
 
+    old_role = user.role
     if any([
         current_app.config.get("OIDC_ADMIN_GROUP"),
         current_app.config.get("OIDC_OPERATOR_GROUP"),
@@ -191,4 +224,9 @@ def oidc_callback():
     user.last_login = datetime.now(timezone.utc)
     db.session.commit()
     login_user(user)
+    if created:
+        _audit("SSO account created", user)
+    elif old_role != user.role:
+        _audit("SSO role change", user, f"{old_role} to {user.role} by group membership")
+    _audit("sign-in", user, "SSO")
     return redirect(url_for("dashboard.index"))

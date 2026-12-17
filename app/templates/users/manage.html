@@ -201,7 +201,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('editUserModal').addEventListener('show.bs.modal', function (e) {
   const btn = e.relatedTarget;
   const userId = btn.dataset.userId;

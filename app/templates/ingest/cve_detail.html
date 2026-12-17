@@ -118,7 +118,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   document.getElementById('check-all')?.addEventListener('change', function (e) {
     document.querySelectorAll('.row-check:not([disabled])')
       .forEach(function (cb) { cb.checked = e.target.checked; });

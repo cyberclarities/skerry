@@ -57,6 +57,47 @@ class User(UserMixin, db.Model):
     def __repr__(self):
         return f"<User {self.email} [{self.role}]>"
 
+    # Display names are matched against a risk's free-text owner field to
+    # grant an operator owner rights and to address owner email. Two users
+    # sharing a name would share those rights, so names are kept unique
+    # (case and surrounding spaces ignored), and the owner match only counts
+    # when it lands on exactly one user. REVIEW-2026-12-17.md 1.2.
+    @staticmethod
+    def _name_key(column):
+        return db.func.lower(db.func.trim(column))
+
+    @classmethod
+    def name_taken(cls, name, exclude_id=None):
+        """True when another user, active or not, already has this display
+        name. Inactive users count: reactivating one must not create a pair."""
+        needle = (name or "").strip().lower()
+        if not needle:
+            return False
+        q = cls.query.filter(cls._name_key(cls.name) == needle)
+        if exclude_id is not None:
+            q = q.filter(cls.id != exclude_id)
+        return db.session.query(q.exists()).scalar()
+
+    @classmethod
+    def sole_active_by_name(cls, name):
+        """The one active user with this display name, or None when there is
+        none or more than one. More than one is a pair left from before names
+        were unique; matching either would hand one person the other's risks."""
+        needle = (name or "").strip().lower()
+        if not needle:
+            return None
+        hits = (cls.query.filter(cls.is_active.is_(True),
+                                 cls._name_key(cls.name) == needle)
+                .limit(2).all())
+        return hits[0] if len(hits) == 1 else None
+
+    @classmethod
+    def duplicate_names(cls):
+        """Display names held by more than one user, for the startup log."""
+        key = cls._name_key(cls.name)
+        return [n for (n,) in db.session.query(key).group_by(key)
+                .having(db.func.count(cls.id) > 1).all()]
+
 
 class Risk(db.Model):
     __tablename__ = "risks"

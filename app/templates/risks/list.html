@@ -185,7 +185,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   // Keep the Status button's label in step with the ticked boxes.
   (function () {
     var toggle = document.getElementById('status-toggle');

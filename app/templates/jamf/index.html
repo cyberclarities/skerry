@@ -203,7 +203,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var boxes = document.querySelectorAll('.jf-box:not([disabled])');
     var acts = document.querySelectorAll('.jf-act');

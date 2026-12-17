@@ -172,19 +172,24 @@ def _emails_for_name(name: str) -> list[str]:
     Matches a user's display name or email exactly (case-insensitive). It does
     not mail an arbitrary address typed into the field, and it does not treat
     % or _ as wildcards, so an owner value cannot route risk details outside
-    the user list.
+    the user list. When more than one active user matches, nobody is mailed:
+    picking one would send risk details to whichever row came back first.
     """
     if not name or not name.strip():
         return []
     from app.models import User
     needle = name.strip().lower()
-    user = User.query.filter(
+    users = User.query.filter(
         User.is_active.is_(True),
-        or_(func.lower(User.name) == needle, func.lower(User.email) == needle),
-    ).first()
-    if user:
-        return [user.email]
-    log.warning("Cannot resolve notification recipient '%s' to an active user.", name)
+        or_(func.lower(func.trim(User.name)) == needle, func.lower(User.email) == needle),
+    ).limit(2).all()
+    if len(users) == 1:
+        return [users[0].email]
+    if users:
+        log.warning("Notification recipient %r matches more than one active user; "
+                    "not sending. Give each user a distinct display name.", name)
+        return []
+    log.warning("Cannot resolve notification recipient %r to an active user.", name)
     return []
 
 

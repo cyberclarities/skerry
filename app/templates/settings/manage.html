@@ -201,7 +201,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 // Restore the active tab from the URL hash (set by the server after each save).
 (function () {
   const hash = window.location.hash; // e.g. "#tab-threat_actor_type"

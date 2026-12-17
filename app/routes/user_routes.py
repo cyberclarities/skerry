@@ -8,6 +8,11 @@ users_bp = Blueprint("users", __name__, url_prefix="/users")
 
 ROLES = ["viewer", "operator", "admin"]
 
+# Display names grant owner rights on risks, so two users may not share one.
+_NAME_TAKEN = ("Another user is already named '{name}'. Display names must be "
+               "unique, because a risk's owner is matched by name. Add a middle "
+               "initial or a department.")
+
 
 @users_bp.route("/")
 @admin_required
@@ -42,6 +47,10 @@ def create_user():
 
     if User.query.filter_by(email=email).first():
         flash(f"A user with email {email} already exists.", "danger")
+        return redirect(url_for("users.manage"))
+
+    if User.name_taken(name):
+        flash(_NAME_TAKEN.format(name=name), "danger")
         return redirect(url_for("users.manage"))
 
     if role not in ROLES:
@@ -91,6 +100,11 @@ def edit_user(user_id):
             flash(f"Username '{new_username}' is already taken.", "danger")
             return redirect(url_for("users.manage"))
 
+    new_name = request.form.get("name", "").strip()
+    if new_name and User.name_taken(new_name, exclude_id=user.id):
+        flash(_NAME_TAKEN.format(name=new_name), "danger")
+        return redirect(url_for("users.manage"))
+
     new_password = request.form.get("password", "")
     if new_password and not new_password.strip():
         flash("Password cannot be only spaces.", "danger")
@@ -102,7 +116,7 @@ def edit_user(user_id):
     # ── Apply ────────────────────────────────────────────────────────────────
     if new_username and new_username != user.username:
         user.username = new_username
-    user.name = request.form.get("name", "").strip() or user.name
+    user.name = new_name or user.name
     user.role = submitted_role
     user.is_active = submitted_active
     if new_password:

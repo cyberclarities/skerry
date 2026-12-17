@@ -396,7 +396,7 @@ Navigate to **Admin → User Management** in the left sidebar. Requires admin ro
 Three roles, not more. Assign the minimum needed.
 
 - **Viewer:** read-only access. Can view all risks, run reports, and download exports. Right role for leadership, auditors, and stakeholders who need visibility but not write access.
-- **Operator:** creates and edits risks. Can edit risks they created, or risks where their display name matches the Risk Owner field (ignoring case and surrounding spaces). Works the Spotlight queue: triage, elevate, dismiss, and delete findings. Cannot delete risks, record an acceptance sign-off, run a Spotlight sync, or manage users.
+- **Operator:** creates and edits risks. Can edit risks they created, or risks where their display name matches the Risk Owner field (ignoring case and surrounding spaces) and no other active user has that name. Works the Spotlight queue: triage, elevate, dismiss, and delete findings. Cannot delete risks, record an acceptance sign-off, run a Spotlight sync, or manage users.
 - **Admin:** full access. Manages users, settings, and the database. Keep this small. It is not a reward, it is a responsibility.
 
 ### 4.2 Creating a User
@@ -404,7 +404,7 @@ Three roles, not more. Assign the minimum needed.
 Click **Add User** and complete the form:
 
 - **Username:** what the user types at the login screen. Lowercase, no spaces. Used for local auth only; SSO users do not need a username.
-- **Full Name:** display name throughout the application. It must match the name entered in a risk's Risk Owner or Action Owner field for two things to work: an operator's right to edit risks they own, and notification email. The match ignores case and surrounding spaces, nothing else. Get this right.
+- **Full Name:** display name throughout the application. It must match the name entered in a risk's Risk Owner or Action Owner field for two things to work: an operator's right to edit risks they own, and notification email. The match ignores case and surrounding spaces, nothing else. Get this right. Names must be unique: two users cannot share one, because a shared name would share owner rights. When two people have the same name, add a middle initial or a department. An SSO user whose name is already taken is created as `Name (email)`; rename them here. A pair left from an older version still signs in, but neither gets owner rights or owner email from that name until one is renamed; the startup log names any such pair.
 - **Email:** used for system notifications, not login.
 - **Role:** viewer, operator, or admin.
 - **Password:** minimum 12 characters. Communicate it through a secure channel. The user should change it after first login.
@@ -466,7 +466,7 @@ Two operations available to admins.
 
 **Download .db file:** takes a consistent snapshot of the live SQLite database (SQLite backup API, safe while the app is writing) and downloads it (`risk_register_YYYYMMDD_HHMMSS.db`). Use this for manual backups and before any significant change.
 
-**Import & Replace:** uploads a `.db` file and replaces the live database. Before replacing, the platform validates that the uploaded file is a valid SQLite database containing the register's tables. It also auto-creates a timestamped backup of the current database before overwriting it. A file exported before the Spotlight ingest or the daily snapshot existed is accepted; the missing tables are created empty. The imported file brings its own snapshot history, so the dashboard trend and the briefing's month comparison reflect the imported register. See [Section 12](#12-migration-to-a-new-host) for migration workflow using this feature.
+**Import & Replace:** uploads a `.db` file and replaces the live database. Before replacing, the platform validates that the uploaded file is a valid SQLite database containing the register's tables. It also auto-creates a timestamped backup of the current database before overwriting it. A file exported before the Spotlight ingest or the daily snapshot existed is accepted; the missing tables are created empty. The imported file brings its own snapshot history, so the dashboard trend and the briefing's month comparison reflect the imported register. See [Section 12](#12-migration-to-a-new-host) for migration workflow using this feature. The file can be at most `DB_IMPORT_MAX_BYTES` (1 GB by default); a larger one is refused with "Request Too Large". Behind Stile, nginx has its own upload limit (`client_max_body_size`), which must also be at least that size.
 
 ---
 
@@ -783,7 +783,9 @@ docker compose down && docker compose up -d
 
 When group variables are set, every SSO login re-evaluates role from group membership. The precedence is: admin group → operator group → viewer group. If the user is not in any listed group, they are denied access with an error message directing them to contact an administrator.
 
-If no group variables are set, all successfully authenticated SSO users are assigned the viewer role by default.
+If no group variables are set, all successfully authenticated SSO users are assigned the viewer role by default. Viewers can read the whole register and every ingested vulnerability, so that means everyone in your tenant. The startup log says so each time the app starts. Set at least `OIDC_VIEWER_GROUP` to limit who can sign in.
+
+The discovery URL must name your tenant ID. With `common`, `organizations`, or `consumers` in its place and no group set, any Microsoft account could sign in, so Skerry refuses SSO sign-in and logs an error at startup.
 
 Role changes made in Azure AD (adding or removing someone from a group) take effect at the user's next login, not immediately.
 
@@ -794,7 +796,9 @@ After restarting:
 1. Open the login page. The **Sign in with SSO** button should appear
 2. Click it and complete the Azure AD authentication flow
 3. You should land on the dashboard with the correct role
-4. Check `docker compose logs web | grep oidc` for any errors if login fails
+4. Check `docker compose logs web | grep -i oidc` for any errors if login fails
+
+Every sign-in and sign-out, local or SSO, writes an `AUDIT` line to the log, as do SSO account creation and a role change made by group membership. `docker compose logs web | grep AUDIT` lists them with the account, role, and client address.
 
 Common failure causes: wrong redirect URI in Azure, client secret expired or copied incorrectly, groups claim not configured, user not in any mapped group.
 
@@ -1359,6 +1363,9 @@ All variables are read from `.env` at startup. Restart the stack after any chang
 | `SESSION_COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for plain-HTTP local development. |
 | `SESSION_LIFETIME_HOURS` | `12` | How long a signed-in session lasts. |
 | `REMEMBER_COOKIE_DAYS` | `7` | How long "remember me" lasts. |
+| `MAX_CONTENT_LENGTH` | `2097152` (2 MB) | Largest request body the app will read, in bytes. Anything larger is refused with 413 before it is read. Every form in Skerry is far smaller. |
+| `DB_IMPORT_MAX_BYTES` | `1073741824` (1 GB) | Largest database file **Import & Replace** accepts, in bytes. Applies only to a signed-in admin on that page. Set it above your largest backup. A large Spotlight tenant adds hundreds of MB. |
+| `CSP_REPORT_ONLY` | `false` | Send the Content Security Policy as report-only. The browser console then lists what it would block, and nothing is blocked. For checking a page that misbehaves after an upgrade; set it back. |
 | `LOGIN_RATE_LIMIT` | `10 per 15 minutes` | Failed-login throttle per client. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Where the throttle counts live. Memory is right for one worker; counts reset on restart. |
 | `FALCON_CLIENT_ID` | _(blank)_ | CrowdStrike API client ID. One scope: Spotlight vulnerabilities, Read. |

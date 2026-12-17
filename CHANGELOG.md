@@ -5,6 +5,42 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Security (OWASP review, REVIEW-2026-12-17.md)
+- **Request size cap.** Request bodies over 2 MB are refused with a 413
+  page before they are read. Before, anyone who could reach the sign-in page
+  could upload an unlimited file, because the CSRF check reads the form
+  before sign-in is known. Database import keeps a larger cap, 1 GB by
+  default, for a signed-in admin only. New settings `MAX_CONTENT_LENGTH` and
+  `DB_IMPORT_MAX_BYTES`; behind Stile, nginx's `client_max_body_size` must
+  also allow your largest backup.
+- **Display names are unique.** Two users can no longer share one. Before,
+  an operator with the same name as a risk's owner got that owner's edit
+  rights, and owner email went to whichever namesake the database returned
+  first. Owner rights and owner email now apply only when exactly one active
+  user has the name. An SSO sign-up whose name is taken becomes
+  `Name (email)`. A pair from before still signs in; the startup log names it.
+- **Content Security Policy.** Every page now sends one. Scripts run only
+  with a per-request nonce. Inline `onchange` and `onclick` handlers on the
+  risk form, Remediation Leverage, and the Briefing were moved into script
+  blocks. `CSP_REPORT_ONLY=true` sends the policy as report-only if a page
+  misbehaves.
+- **Safe back links on Splashtop and Jamf triage.** The return address on
+  both forms now goes through the same check as sign-in, so `//other.site`
+  no longer leaves Skerry.
+- **SSO with no group mapped.** The startup log now warns that every user
+  the identity provider signs in gets in as a viewer. On a multi-tenant
+  discovery URL (`common`, `organizations`, `consumers`) with no group, SSO
+  sign-in is refused, since that would admit any Microsoft account.
+- **Sign-in audit.** Every sign-in and sign-out, local or SSO, SSO account
+  creation, and a role change by group membership each write an `AUDIT` line
+  to the log, with account, role, and client address.
+- **Signed-in pages are not cached.** Every response to a signed-in user
+  carries `Cache-Control: no-store`, so the back button after sign-out does
+  not bring register pages back. Static files still cache.
+- **X-Forwarded-Host is no longer trusted.** Nothing used it; Caddy and Stile
+  both pass the browser's `Host` through.
+- No database changes. Pull the code and restart.
+
 ### Vulnerability reports (new)
 - **Remediation Leverage.** Open Spotlight findings grouped by the fix that
   closes them, ranked by a reward score printed on the page: severity,

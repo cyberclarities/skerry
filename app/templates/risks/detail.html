@@ -471,7 +471,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 // Set today's date for log review form
 const d = document.querySelector('input[name="review_date"]');
 if (d && !d.value) d.value = new Date().toISOString().split('T')[0];

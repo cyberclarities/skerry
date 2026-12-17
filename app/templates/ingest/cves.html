@@ -152,7 +152,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var all = document.getElementById('check-all');
     var count = document.getElementById('selected-count');

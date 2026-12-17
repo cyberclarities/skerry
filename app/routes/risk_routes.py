@@ -6,7 +6,7 @@ from flask_login import login_required, current_user
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from app.models import (db, AuditLog, Risk, TrendLog, TicketSend, VulnerabilityFinding,
-                        NISTCSFReference, LookupItem)
+                        NISTCSFReference, LookupItem, User)
 from app.decorators import admin_required, operator_required, log_audit
 from app.routes.auth_routes import _safe_next
 from app.scoring import LIKELIHOOD_LABELS, IMPACT_LABELS, CONTROL_EFFECTIVENESS_LABELS
@@ -38,8 +38,9 @@ def _require_edit_rights(risk):
     """Abort 403 unless the current user may change this risk.
 
     Admins may change any risk. Operators may change risks they created, or
-    risks whose owner field matches their display name. A risk with no owner
-    needs an admin; there is no silent fallthrough.
+    risks whose owner field matches their display name, when that name
+    belongs to them alone. A risk with no owner needs an admin; there is no
+    silent fallthrough.
     """
     if not _can_edit(risk):
         abort(403)
@@ -53,12 +54,25 @@ def _can_edit(risk):
         return False
     if current_user.is_admin:
         return True
-    created_by_me = risk.created_by_id == current_user.id
-    owned_by_me = bool(
-        risk.risk_owner
-        and risk.risk_owner.strip().lower() == current_user.name.strip().lower()
-    )
-    return created_by_me or owned_by_me
+    if risk.created_by_id == current_user.id:
+        return True
+    # The owner field is free text, so it grants rights only when it names
+    # this user and no other active user. See User.sole_active_by_name.
+    if not risk.risk_owner:
+        return False
+    return _sole_owner_id(risk.risk_owner) == current_user.id
+
+
+def _sole_owner_id(owner_text):
+    """User id for an owner name, or None. Cached for the request, because
+    the register asks once per row and most rows share a handful of owners."""
+    from flask import g
+    cache = g.setdefault("_owner_ids", {})
+    key = owner_text.strip().lower()
+    if key not in cache:
+        user = User.sole_active_by_name(owner_text)
+        cache[key] = user.id if user else None
+    return cache[key]
 
 
 # ── CSF mapping from the register ────────────────────────────────────────

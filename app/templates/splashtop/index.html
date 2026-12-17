@@ -137,7 +137,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var boxes = document.querySelectorAll('.st-box:not([disabled])');
     var acts = document.querySelectorAll('.st-act');

@@ -64,6 +64,17 @@ test in `tests/test_security_fixes.py`.
 - Security response headers: `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy`, `Permissions-Policy`, and HSTS when the request arrived
   over TLS
+- A Content Security Policy on every page. Scripts run only with a nonce made
+  fresh for each request, so injected markup and inline `on*` handlers do not
+  run; plugins, `<base>` changes, framing, and form posts to other hosts are
+  refused. Styles still allow inline, since the templates use style
+  attributes; CSS cannot run script *(tested, and clicked through in Chrome)*
+- Request bodies are capped at 2 MB (`MAX_CONTENT_LENGTH`) and refused with
+  413 before they are read. The database import has its own cap
+  (`DB_IMPORT_MAX_BYTES`), and only for a signed-in admin *(tested)*
+- Display names are unique. An operator's owner rights on a risk, and owner
+  email, follow the owner field only when it names exactly one active user
+  *(tested)*
 - Optional Azure AD / OIDC SSO with group-to-role mapping, which denies login
   outright when group restrictions are configured and the user matches none.
   An SSO identity is bound to an existing account only when the provider
@@ -92,8 +103,10 @@ The non-root container needs to own its data directory. On a host that ran an
 earlier image, `./data` is owned by root; run `sudo chown -R 10001:10001 ./data`
 once before starting the new image, or the app cannot open its database.
 
-`ProxyFix` trusts one layer of `X-Forwarded-For`. That is correct only while
-the `web` service publishes no ports and every request arrives through Caddy.
+`ProxyFix` trusts one layer of `X-Forwarded-For` and `X-Forwarded-Proto`, and
+not `X-Forwarded-Host`; Caddy and Stile both pass the browser's `Host` through.
+That is correct only while the `web` service publishes no ports and every
+request arrives through the proxy.
 Publishing the app port directly would let a client spoof its address and
 sidestep the login throttle.
 
@@ -107,8 +120,11 @@ database. New SSO users are unaffected.
 
 ### Content Security Policy
 
-There is no CSP header. Templates rely on inline `<script>` blocks, so adding
-one means either nonces or extracting that JavaScript to static files first.
+The policy allows `'unsafe-inline'` for styles. A style injection can change
+how a page looks; it cannot run script. Every new `<script>` tag needs
+`nonce="{{ csp_nonce }}"` or it will not run, and inline `onclick`-style
+handlers do not work at all; wire events in a script block instead.
+`tests/test_review_2026_12_17.py` fails on either mistake.
 
 ### Front-end supply chain
 
@@ -128,11 +144,14 @@ application a new user table, including new password hashes. Treat admin
 access as equivalent to database access. Backup files accumulate in the data
 directory with no automatic pruning.
 
-### Authorization gaps
+### Authorization by display name
 
-Operator edit rights on a risk are decided partly by string-matching the
-operator's display name against the risk owner field. Two users with the same
-display name would inherit each other's edit rights.
+Operator edit rights on a risk still follow the free-text owner field, matched
+to the operator's display name. Names are unique now, and a name held by two
+users from before grants nothing until one is renamed (the startup log lists
+them). But an admin who renames a user moves that user's owner rights with
+the name. Ownership by user ID, not name, is the full fix; it needs the app's
+first schema migration.
 
 ### Audit trail
 

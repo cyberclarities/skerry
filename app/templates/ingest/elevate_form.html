@@ -302,7 +302,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   // Keep the hidden CSF function/category in step with the chosen subcategory.
   var sub = document.getElementById('csf-sub');
   function syncCsf() {

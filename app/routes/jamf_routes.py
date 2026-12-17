@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import app_settings
 from app.decorators import admin_required, log_audit, operator_required
+from app.routes.auth_routes import _safe_next
 from app.jamf import elevate as elevate_mod
 from app.jamf import posture
 from app.jamf.client import JamfError
@@ -208,9 +209,7 @@ def triage():
     reason = (request.form.get("reason") or "").strip() or None
     state = {"triage": INGEST_TRIAGED, "dismiss": INGEST_DISMISSED,
              "reopen": INGEST_NEW}.get(action)
-    back = request.form.get("back") or url_for("jamf.index")
-    if not back.startswith("/") or back.startswith("//"):
-        back = url_for("jamf.index")
+    back = _safe_next(request.form.get("back"), url_for("jamf.index"))
     if not ids or state is None:
         flash("Select at least one finding and an action.", "warning")
         return redirect(back)

@@ -31,6 +31,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from app.decorators import admin_required, log_audit, operator_required
+from app.routes.auth_routes import _safe_next
 from app.models import db
 from app.models_splashtop import (
     INGEST_DISMISSED,
@@ -184,9 +185,7 @@ def triage():
     reason = (request.form.get("reason") or "").strip() or None
     state = {"triage": INGEST_TRIAGED, "dismiss": INGEST_DISMISSED,
              "reopen": INGEST_NEW}.get(action)
-    back = request.form.get("back") or url_for("splashtop.index")
-    if not back.startswith("/"):
-        back = url_for("splashtop.index")
+    back = _safe_next(request.form.get("back"), url_for("splashtop.index"))
     if not ids or state is None:
         flash("Select at least one CVE and an action.", "warning")
         return redirect(back)

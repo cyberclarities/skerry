@@ -122,7 +122,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   document.getElementById('test-btn')?.addEventListener('click', function () {
     var out = document.getElementById('test-result');
     out.className = 'small mt-2'; out.textContent = 'Testing…';

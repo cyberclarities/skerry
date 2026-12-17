@@ -31,10 +31,29 @@ def create_app(config_class=Config):
             "then set it in your .env before starting the app."
         )
 
-    # Trust one layer of reverse-proxy headers (Caddy sets X-Forwarded-Proto).
-    # This makes request.is_secure correct when running behind Caddy.
+    # Trust one layer of reverse-proxy headers: the client address for the
+    # login throttle and the scheme for request.is_secure. Not X-Forwarded-Host.
+    # Caddy and Stile both pass the browser's Host through and answer only for
+    # the configured server name, so the app has no need for the forwarded
+    # copy, and not reading it means a proxy that forwards a client's own
+    # X-Forwarded-Host cannot steer the URLs the app builds.
     from werkzeug.middleware.proxy_fix import ProxyFix
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+    # Request size. Registered before CSRFProtect on purpose: its check reads
+    # the form, so the cap for this request has to be set before it runs.
+    # Everything else gets MAX_CONTENT_LENGTH; the database import gets its
+    # own, larger cap, and only for a signed-in admin: this hook runs before
+    # the route's own admin check, so without that test an anonymous upload to
+    # the import URL would get the large cap too. Reading the session cookie
+    # does not read the body. A body over the cap is refused with 413 unread.
+    @app.before_request
+    def request_size_cap():
+        if request.endpoint != "settings.db_import":
+            return
+        from flask_login import current_user
+        if current_user.is_authenticated and current_user.is_admin:
+            request.max_content_length = app.config["DB_IMPORT_MAX_BYTES"]
 
     # Extensions
     db.init_app(app)
@@ -86,6 +105,29 @@ def create_app(config_class=Config):
     # Security headers on every response
     @app.after_request
     def set_security_headers(response):
+        # Scripts run only with this request's nonce: every <script> tag in
+        # the templates carries it, CDN ones included, and nothing else runs,
+        # injected markup and inline on* handlers alike. Styles stay
+        # 'unsafe-inline' because the templates use style attributes
+        # throughout; CSS cannot run script. Bootstrap's icon font and its
+        # data: SVGs (select arrows, close buttons) need font-src and img-src.
+        # REVIEW-2026-12-17.md 1.3.
+        if response.mimetype == "text/html":
+            policy = "; ".join([
+                "default-src 'self'",
+                f"script-src 'self' 'nonce-{_csp_nonce()}'",
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+                "font-src 'self' https://cdn.jsdelivr.net",
+                "img-src 'self' data:",
+                "connect-src 'self'",
+                "object-src 'none'",
+                "base-uri 'self'",
+                "form-action 'self'",
+                "frame-ancestors 'none'",
+            ])
+            header = ("Content-Security-Policy-Report-Only"
+                      if app.config.get("CSP_REPORT_ONLY") else "Content-Security-Policy")
+            response.headers[header] = policy
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -94,6 +136,14 @@ def create_app(config_class=Config):
         # ProxyFix above makes request.is_secure correct behind Caddy.
         if request.is_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        # Anything served to a signed-in user stays out of the browser cache,
+        # so the register and vulnerability pages cannot be brought back from
+        # history on a shared machine after sign-out. Static assets are left
+        # cacheable; they hold nothing about the organization.
+        if request.endpoint != "static":
+            from flask_login import current_user
+            if current_user.is_authenticated:
+                response.headers["Cache-Control"] = "no-store"
         return response
 
     # The daily register snapshot: the first request of each day takes it,
@@ -118,6 +168,10 @@ def create_app(config_class=Config):
     def not_found(e):
         return render_template("404.html"), 404
 
+    @app.errorhandler(413)
+    def too_large(e):
+        return render_template("413.html"), 413
+
     @app.errorhandler(429)
     def too_many_requests(e):
         return render_template("429.html"), 429
@@ -134,6 +188,16 @@ def create_app(config_class=Config):
         seed_nist_csf(db, NISTCSFReference)
         seed_admin(db, User, app)
         seed_lookup_defaults(db, LookupItem)
+
+        # Display names grant owner rights, so they are unique now. A pair
+        # from before still works for sign-in, but neither user gets owner
+        # rights or owner email from that name until one is renamed.
+        dupes = User.duplicate_names()
+        if dupes:
+            app.logger.warning(
+                "%d display name(s) are shared by more than one user: %s. Owner "
+                "rights and owner email are off for those names until each user "
+                "has a distinct one (Admin > Users).", len(dupes), ", ".join(dupes))
 
         # Spotlight queue upkeep: merge duplicate host+CVE rows and drop
         # findings below the configured severities. No-op once clean.
@@ -168,6 +232,8 @@ def create_app(config_class=Config):
     def inject_globals():
         from .version import __version__
         return {
+            # Goes on every <script> tag. See set_security_headers.
+            "csp_nonce": _csp_nonce(),
             "oidc_enabled": bool(app.config.get("OIDC_CLIENT_ID")),
             "app_version": __version__,
             # The Splashtop queue shows in the menu once a token is set, or
@@ -189,6 +255,30 @@ def create_app(config_class=Config):
     return app
 
 
+def _csp_nonce():
+    """This request's script nonce, made on first use. Lazy, not a
+    before_request hook, so a response that fails before the hooks run (a 413
+    raised while the form is read) still gets a matching header and page."""
+    from flask import g
+    if "csp_nonce" not in g:
+        import secrets
+        g.csp_nonce = secrets.token_urlsafe(16)
+    return g.csp_nonce
+
+
+def oidc_tenant_is_shared(discovery_url):
+    """True for an Entra discovery URL on a multi-tenant endpoint, which signs
+    in accounts from any Microsoft tenant, or any personal account."""
+    from urllib.parse import urlsplit
+    parts = [p for p in urlsplit(discovery_url or "").path.split("/") if p]
+    return bool(parts) and parts[0].lower() in ("common", "organizations", "consumers")
+
+
+def oidc_groups_configured(cfg):
+    return any(cfg.get(k) for k in ("OIDC_ADMIN_GROUP", "OIDC_OPERATOR_GROUP",
+                                    "OIDC_VIEWER_GROUP"))
+
+
 def _setup_oidc(app):
     from authlib.integrations.flask_client import OAuth
     oauth = OAuth(app)
@@ -200,6 +290,25 @@ def _setup_oidc(app):
         client_kwargs={"scope": "openid email profile"},
     )
     app.extensions["oauth"] = oauth
+
+    # With no group mapped, every account the identity provider signs in gets
+    # in as a viewer, and viewers see the whole register. Say so at startup,
+    # where an admin will see it. On a multi-tenant endpoint that would be
+    # anyone with a Microsoft account, so sign-in is refused instead (see
+    # auth_routes.oidc_callback). REVIEW-2026-12-17.md 2.2.
+    if not oidc_groups_configured(app.config):
+        if oidc_tenant_is_shared(app.config.get("OIDC_DISCOVERY_URL")):
+            app.logger.error(
+                "SSO sign-in is refused: OIDC_DISCOVERY_URL is a multi-tenant "
+                "endpoint and no OIDC_*_GROUP is set, which would admit any "
+                "Microsoft account. Use your tenant ID in the URL, or map a group. "
+                "See ADMIN_GUIDE.md section 8.")
+        else:
+            app.logger.warning(
+                "SSO: no OIDC_ADMIN_GROUP, OIDC_OPERATOR_GROUP, or OIDC_VIEWER_GROUP "
+                "is set, so every user your identity provider signs in gets in as "
+                "a viewer and can read the whole register. Set OIDC_VIEWER_GROUP "
+                "to limit who can sign in.")
 
 
 def _splashtop_visible(app):

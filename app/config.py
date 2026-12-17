@@ -57,6 +57,26 @@ class Config:
         hours=int(os.environ.get("SESSION_LIFETIME_HOURS", 12))
     )
 
+    # ── Request size ─────────────────────────────────────────────────────────
+    # The largest request body the app will read, in bytes. Werkzeug reads a
+    # whole form, uploads included, before any view runs, and the CSRF check
+    # does that on every POST before sign-in is known. Without a cap, anyone
+    # who can reach the login page can fill the container's temp disk. Every
+    # form in Skerry is a few KB; 2 MB leaves room to spare.
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 2 * 1024 * 1024))
+    # The one route that takes a real upload: Settings > Database > Import.
+    # A large Spotlight tenant adds hundreds of MB to the database, so size
+    # this from your largest backup, not from a guess.
+    DB_IMPORT_MAX_BYTES = int(os.environ.get("DB_IMPORT_MAX_BYTES", 1024 * 1024 * 1024))
+
+    # ── Content Security Policy ──────────────────────────────────────────────
+    # Every page sends a CSP that runs only scripts carrying the per-request
+    # nonce. Set CSP_REPORT_ONLY=true to send it as Content-Security-Policy-
+    # Report-Only instead: the browser console then lists what would have been
+    # blocked, and nothing is. A fallback while checking a page, not a setting
+    # to leave on.
+    CSP_REPORT_ONLY = _flag("CSP_REPORT_ONLY", "false")
+
     # ── Login throttling ─────────────────────────────────────────────────────
     LOGIN_RATE_LIMIT = os.environ.get("LOGIN_RATE_LIMIT", "10 per 15 minutes")
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
