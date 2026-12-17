@@ -601,15 +601,15 @@ def health(today=None):
     }
 
 
-# -- The one-page briefing -----------------------------------------------------------
+# -- The briefing -------------------------------------------------------------------
 def plain_fix_name(row):
     """A fix as a trustee should read it: its name, or the product it updates.
     Never a bare remediation ID."""
     if row.get("title"):
         return row["title"]
     if row.get("products"):
-        return f"the {row['products'][0]} update"
-    return "an unnamed fix"
+        return f"{row['products'][0]} update"
+    return "Unnamed fix"
 
 
 def briefing_summary(targets=None, today=None):

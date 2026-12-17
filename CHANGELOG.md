@@ -18,7 +18,8 @@ kept in `app/version.py`; see that file for how to release a new one.
   age from Skerry's first sync and say so.
 - **Process Health.** Triage backlog, reopened findings, stale hosts still
   holding findings, and top fixes with no register risk.
-- **One-Page Briefing is now two pages: the brief, then Go deeper.**
+- **One-Page Briefing renamed Briefing, now two pages: the brief, then
+  Go deeper.**
   Page 1 stands alone. What's next names the single fix that closes the
   most exposure, and says if it is not on the register. The vulnerability
   panel adds median time to fix for Critical and High against target.

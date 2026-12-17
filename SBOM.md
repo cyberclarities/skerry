@@ -55,7 +55,7 @@
 | app/models.py | Data layer | SQLAlchemy ORM: User, Risk, AuditLog, TrendLog, VulnerabilityFinding, LookupItem, NISTCSFReference, RegisterSnapshot, AppSetting, TicketSend |
 | app/scoring.py | Business logic | Inherent / residual score calculation, RAG thresholds, control reduction. The single source for the scoring math; `models.py` calls it |
 | app/assurance.py | Business logic | What needs attention in the register: unproven controls, reviews past due, acceptances due |
-| app/briefing.py | Business logic | The one-page Cyber Risk Briefing, built live from the register |
+| app/briefing.py | Business logic | The Briefing (Cyber Risk Briefing): the brief and Go deeper, built live from the register |
 | app/vuln_reports.py | Business logic | Remediation Leverage, Vulnerability Aging, and Process Health reports; read-only |
 | app/snapshots.py | Business logic | The daily register snapshot: one row of counts per day |
 | app/action_request.py | Business logic | Builds the docxtpl render context for the per-risk Risk Action Request (.docx) |

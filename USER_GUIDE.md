@@ -249,7 +249,7 @@ Which fields go in the ticket is set by your administrator. Threat text, hosts, 
 
 Navigate to **Reports** in the left sidebar. All the reports and the Excel export are available to all roles. The three vulnerability reports (Remediation Leverage, Vulnerability Aging, Process Health) appear once Spotlight, Splashtop, or Jamf is configured. Click the **Reports** heading to collapse or expand the list; the sidebar remembers your choice in that browser, and the list always opens when you are on a report.
 
-### One-Page Briefing
+### Briefing
 
 A brief for executives and trustees, built live from the register in Smart Brevity order: a headline with the main number, why it matters, four figures with their change over the reporting window, the trend by rating over the same window, where risks sit, how we are treating them, how long open Critical and High vulnerabilities have been on our hosts and how fast we fix them against target, what needs attention (including how many of the top ten fixes from Remediation Leverage are not on the register), and up to three next steps. When Spotlight has open findings, one next step names the single fix that closes the most exposure, and says if it is not on the register. The fix count under Needs attention is not part of the "Need action" figure, because the daily snapshot that figure is compared against never recorded it. A short glossary at the foot explains RAG, KEV, tested controls, and findings for readers outside security.
 
@@ -303,7 +303,7 @@ Not what is vulnerable, but whether our process is keeping up. Four panels: find
 
 ### Daily Snapshot
 
-Once a day, just after midnight UTC, Skerry records one row of counts: active and closed risks, risks by rating, appetite and board flags, every Needs Attention figure, and open Spotlight findings. It is taken by the first request of the day; Docker's health check makes one every 30 seconds, so it happens whether or not anyone signs in. A day's row is never changed afterward. This is what the Register Trend chart and the One-Page Briefing's comparisons draw from. History starts the day version 1.6 was installed; nothing before that can be filled in.
+Once a day, just after midnight UTC, Skerry records one row of counts: active and closed risks, risks by rating, appetite and board flags, every Needs Attention figure, and open Spotlight findings. It is taken by the first request of the day; Docker's health check makes one every 30 seconds, so it happens whether or not anyone signs in. A day's row is never changed afterward. This is what the Register Trend chart and the Briefing's comparisons draw from. History starts the day version 1.6 was installed; nothing before that can be filled in.
 
 ---
 

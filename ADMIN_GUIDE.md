@@ -76,7 +76,7 @@ The internal port (default: 5000) is only reachable inside Docker's private netw
 | Spotlight sync | `SPOTLIGHT_SYNC_HOUR`:`SPOTLIGHT_SYNC_MINUTE`, default 05:30 | `SPOTLIGHT_SYNC_ENABLED=true` |
 | Register snapshot | The first request of each UTC day | Always |
 
-The register snapshot records the day's counts (active risks by rating, items needing attention, KEV past due) for the dashboard trend and the One-Page Briefing. One row per day, never rewritten. Docker's health check calls the app every 30 seconds, so the snapshot is taken shortly after midnight UTC even when nobody signs in. If neither email nor the Spotlight sync is configured, no scheduler starts.
+The register snapshot records the day's counts (active risks by rating, items needing attention, KEV past due) for the dashboard trend and the Briefing. One row per day, never rewritten. Docker's health check calls the app every 30 seconds, so the snapshot is taken shortly after midnight UTC even when nobody signs in. If neither email nor the Spotlight sync is configured, no scheduler starts.
 
 ---
 
@@ -126,7 +126,7 @@ skerry/
 │   ├── templates/          Jinja2 HTML templates
 │   ├── static/             CSS, JS, fonts, Word templates for the action request
 │   ├── assurance.py        Shared rules: review dates, control testing, needs attention
-│   ├── briefing.py         The One-Page Briefing (prints as the brief plus Go deeper)
+│   ├── briefing.py         The Briefing (prints as the brief plus Go deeper)
 │   ├── vuln_reports.py     Remediation Leverage, Vulnerability Aging, Process Health
 │   ├── snapshots.py        The daily register snapshot
 │   ├── action_request.py   Risk Action Request documents
@@ -1248,7 +1248,7 @@ Before redirecting users to the new host, confirm:
 - Settings → Lookup Lists show your customized values
 - A report loads without errors
 - An Excel export downloads correctly
-- The One-Page Briefing opens, and the dashboard trend shows the imported snapshot history
+- The Briefing opens, and the dashboard trend shows the imported snapshot history
 - If you use Spotlight, Admin → Spotlight Sync → Test connection succeeds
 - Check the audit log on at least one risk to confirm history carried over
 

@@ -139,7 +139,7 @@ def test_any_signed_in_user_can_open_it_and_text_has_no_em_dash(app):
     html = c.get("/reports/briefing").get_data(as_text=True)
     body = html.split("<body>")[1]
     assert "—" not in body
-    assert "One-Page Briefing" in c.get("/dashboard").get_data(as_text=True)
+    assert "> Briefing" in c.get("/dashboard").get_data(as_text=True)
 
 
 def test_treatment_counts_and_the_note_that_matters(app):
@@ -287,8 +287,8 @@ def test_time_to_fix_is_measured_against_the_target(app):
 def test_an_unnamed_fix_reads_as_its_product_never_an_id():
     from app.vuln_reports import plain_fix_name
     assert plain_fix_name({"title": "Upgrade X", "products": ["X 1"]}) == "Upgrade X"
-    assert plain_fix_name({"title": None, "products": ["7-Zip 19.00"]}) == "the 7-Zip 19.00 update"
-    assert plain_fix_name({"title": None, "products": [], "rem_id": "rem-1"}) == "an unnamed fix"
+    assert plain_fix_name({"title": None, "products": ["7-Zip 19.00"]}) == "7-Zip 19.00 update"
+    assert plain_fix_name({"title": None, "products": [], "rem_id": "rem-1"}) == "Unnamed fix"
 
 
 def test_no_spotlight_data_adds_nothing(app):
@@ -317,7 +317,7 @@ def test_two_sheets_the_brief_then_go_deeper(app):
     assert long_title[:TITLE_CHARS] + "..." in second
     fixes = second[second.index('id="top-fixes"'):second.index('id="fix-times"')]
     assert "=Upgrade nginx to 1.27.3" in fixes and "SKR-001" in fixes
-    assert "the nginx 1.24.0 update" in fixes and '<td class="no">No</td>' in fixes
+    assert "<td>nginx 1.24.0 update</td>" in fixes and "the nginx" not in fixes and '<td class="no">No</td>' in fixes
     times = second[second.index('id="fix-times"'):]
     assert "Slowest 1 in 10" in times and "15 days" in times
     assert "Terms." in second and "Terms." not in first

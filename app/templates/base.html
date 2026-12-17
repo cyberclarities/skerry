@@ -202,7 +202,7 @@
     <details class="nav-group" id="nav-reports" data-keep-open="{{ 'yes' if in_reports else 'no' }}" open>
       <summary class="nav-section">Reports <i class="bi bi-chevron-right chev"></i></summary>
       <a href="{{ url_for('reports.briefing') }}" class="{{ 'active' if request.endpoint == 'reports.briefing' }}">
-        <i class="bi bi-file-earmark-bar-graph"></i> One-Page Briefing
+        <i class="bi bi-file-earmark-bar-graph"></i> Briefing
       </a>
       <a href="{{ url_for('reports.overdue') }}" class="{{ 'active' if request.endpoint == 'reports.overdue' }}">
         <i class="bi bi-clock-history"></i> Overdue Actions
