@@ -367,22 +367,40 @@
 
 <!-- Vulnerability Findings -->
 {% if vulnerability_findings %}
-<div class="card shadow-sm mb-3">
+{% set bulk = current_user.is_operator and can_edit %}
+{% set remediated_count = vulnerability_findings|selectattr('status', 'equalto', 'Remediated')|list|length %}
+<div class="card shadow-sm mb-3" id="vuln-findings">
   <div class="card-header py-2 small fw-semibold text-uppercase text-muted d-flex justify-content-between align-items-center">
     <span>Vulnerability Findings</span>
     <span class="text-lowercase fw-normal">
       {{ risk.open_vuln_count }} open ({{ risk.high_vuln_count }} High){% if risk.oldest_vuln_days %} · oldest {{ risk.oldest_vuln_days }} days{% endif %}
     </span>
   </div>
+  {% if bulk %}
+  <form method="POST" action="{{ url_for('risks.remove_vulnerabilities', risk_pk=risk.id) }}" id="vuln-bulk"
+        class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom small"
+        data-confirm="Remove the selected findings from {{ risk.risk_id }}?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="vuln-select-remediated"
+            {{ "disabled" if not remediated_count }}>Select remediated ({{ remediated_count }})</button>
+    <button type="button" class="btn btn-sm btn-link py-0" id="vuln-select-none">Clear</button>
+    <button type="submit" class="btn btn-sm btn-outline-danger py-0 ms-auto" id="vuln-remove" disabled>
+      <i class="bi bi-trash"></i> Remove selected (<span id="vuln-count">0</span>)</button>
+    <span class="text-muted w-100">Takes the rows off this risk. Their scanner findings go back to the ingest queue as New, so a machine that regresses shows up again. Removing a row doesn't mark it Remediated.</span>
+  </form>
+  {% endif %}
   <div class="card-body p-0">
     <table class="table table-sm small mb-0">
       <thead><tr>
+        {% if bulk %}<th style="width:2rem"><input type="checkbox" class="form-check-input" id="vuln-check-all" title="Select all"></th>{% endif %}
         <th>CVE / Finding ID</th><th>Severity</th><th>ExPRT</th><th>Product</th>
         <th>Remediation</th><th>Days Open</th><th>Status</th>{% if current_user.is_operator %}<th></th>{% endif %}
       </tr></thead>
       <tbody>
         {% for v in vulnerability_findings %}
         <tr>
+          {% if bulk %}<td><input type="checkbox" class="form-check-input vuln-check" form="vuln-bulk" name="vuln_ids"
+                 value="{{ v.id }}" data-status="{{ v.status or '' }}" aria-label="Select {{ v.cve_id or 'finding' }}"></td>{% endif %}
           <td>{{ v.cve_id or "—" }}</td>
           <td>
             {% if v.severity %}<span class="badge {{ 'bg-danger' if v.severity in ['Critical','High'] else 'bg-warning text-dark' if v.severity == 'Medium' else 'bg-secondary' }}">{{ v.severity }}</span>
@@ -392,7 +410,7 @@
           <td>{{ v.vulnerable_product or "—" }}</td>
           <td>{{ v.remediation or "—" }}</td>
           <td>{{ v.days_open if v.days_open is not none else "—" }}</td>
-          <td>{{ v.status or "—" }}</td>
+          <td>{% if v.status == "Remediated" %}<span class="badge bg-success">Remediated</span>{% else %}{{ v.status or "—" }}{% endif %}</td>
           {% if current_user.is_operator %}
           <td>
             <form method="POST" action="{{ url_for('risks.delete_vulnerability', risk_pk=risk.id, vuln_pk=v.id) }}"
@@ -471,6 +489,46 @@
 {% endblock %}
 
 {% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    var form = document.getElementById('vuln-bulk');
+    if (!form) { return; }
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('.vuln-check'));
+    var all = document.getElementById('vuln-check-all');
+    var button = document.getElementById('vuln-remove');
+    var count = document.getElementById('vuln-count');
+    var ref = {{ risk.risk_id|tojson }};
+    function refresh() {
+      var picked = boxes.filter(function (b) { return b.checked; });
+      var open = picked.filter(function (b) { return b.dataset.status !== 'Remediated'; }).length;
+      count.textContent = picked.length;
+      button.disabled = picked.length === 0;
+      all.checked = picked.length > 0 && picked.length === boxes.length;
+      all.indeterminate = picked.length > 0 && picked.length < boxes.length;
+      var msg = 'Remove ' + picked.length + ' finding' + (picked.length === 1 ? '' : 's') + ' from ' + ref + '?';
+      if (open) {
+        msg += '\n\n' + open + (open === 1 ? ' is' : ' are') + ' not marked Remediated. ' +
+               'Removing ' + (open === 1 ? 'it' : 'them') + ' takes ' + (open === 1 ? 'it' : 'them') +
+               ' off this risk without saying the machine was fixed.';
+      }
+      form.setAttribute('data-confirm', msg);
+    }
+    boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+    all.addEventListener('change', function () {
+      boxes.forEach(function (b) { b.checked = all.checked; });
+      refresh();
+    });
+    document.getElementById('vuln-select-remediated').addEventListener('click', function () {
+      boxes.forEach(function (b) { b.checked = b.dataset.status === 'Remediated'; });
+      refresh();
+    });
+    document.getElementById('vuln-select-none').addEventListener('click', function () {
+      boxes.forEach(function (b) { b.checked = false; });
+      refresh();
+    });
+    refresh();
+  })();
+</script>
 <script nonce="{{ csp_nonce }}">
 // Set today's date for log review form
 const d = document.querySelector('input[name="review_date"]');

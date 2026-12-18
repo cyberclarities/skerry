@@ -5,6 +5,18 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### Bulk removal of vulnerability rows (new)
+- On a risk page, Operators who can edit the risk and Admins can tick
+  vulnerability rows and remove them in one step. **Select remediated**
+  ticks every Remediated row; the confirmation warns when a selection
+  includes rows that are not Remediated.
+- Same effect as the trash icon, row by row: each scanner finding returns
+  to its ingest queue as New, so a machine that regresses shows up again.
+  Nothing is marked Remediated by removing it.
+- The audit log records each removed row with its host and status. The
+  single-row trash icon now writes the same entry.
+- Only the risk's own rows are removed; ids from another risk are ignored.
+
 ### New Findings report (new)
 - **Reports > New Findings** shows what each source's latest sync stored
   for the first time, or the last 24 hours, 7 days, or 30 days. Spotlight

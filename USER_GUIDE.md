@@ -565,7 +565,18 @@ Click **Add Finding**. It appears in the **Vulnerability Findings** table below,
 
 ### Removing a Finding
 
-Click the trash icon on any row. Do this when a finding was entered in error. A finding from Spotlight that you remove goes back to the Spotlight queue as New, because the CVE is still on the host.
+Click the trash icon on any row. Do this when a finding was entered in error. A finding from Spotlight or Splashtop that you remove goes back to its ingest queue as New, so nothing drops out of sight.
+
+### Removing Remediated Machines in Bulk
+
+A risk elevated from Spotlight carries one row per machine, shown as `HOST | product`. As machines are patched, the nightly sync flips their rows to **Remediated**. To clear them off the risk:
+
+1. Click **Select remediated** above the table. It ticks every Remediated row and nothing else. You can also tick rows yourself, or use the box in the header to select all.
+2. Click **Remove selected**. The confirmation says how many rows will go, and warns you if any of them are not Remediated.
+
+Only Operators who can edit the risk, and Admins, see these controls. Removing a row takes it off the risk; it does not mark anything fixed. Each removed row's scanner finding goes back to the ingest queue as New. A closed finding is hidden in the queue's default view, and if Spotlight reports it open again it shows up there instead of staying tied to a risk that no longer tracks it. The risk's audit log keeps one line per removed row, with the host and its status at the time, so the history of which machines the risk covered is not lost.
+
+Removed rows also leave the Risk Action Request and Supporting Evidence documents. If those documents need to show the machines that were fixed, generate them before you remove the rows.
 
 A hand-entered finding that has since been fixed cannot be edited to Remediated. Leave it, or remove it and add it again as Remediated with the original date found, so the register keeps a record that it existed.
 

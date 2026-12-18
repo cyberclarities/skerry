@@ -714,31 +714,88 @@ def add_vulnerability(risk_pk):
     return redirect(url_for("risks.detail", risk_pk=risk.id))
 
 
+def _remove_vulnerabilities(risk, findings):
+    """Take vulnerability rows off a risk. Returns (removed, still_open, released).
+
+    Each row's staged Spotlight or Splashtop finding goes back to the queue
+    as New, the same as when a risk is deleted. A closed finding sitting in
+    New is out of sight in the queue's default view, and if Spotlight ever
+    reports it open again it shows up there instead of staying linked to a
+    risk that no longer tracks it.
+
+    Removing a row says nothing about whether the machine was fixed. Nothing
+    here marks anything Remediated. The audit log keeps one line per row,
+    host and status included, so the risk's history still says which
+    machines it covered and what state they were in when they came off.
+    """
+    from app.models_splashtop import SplashtopVulnerability
+    from app.models_spotlight import SpotlightFinding
+    from app.splashtop.elevate import release as release_splashtop
+    from app.spotlight.elevate import release_findings
+
+    ids = [f.id for f in findings]
+    released = 0
+    for start in range(0, len(ids), 500):
+        chunk = ids[start:start + 500]
+        released += release_findings(
+            SpotlightFinding.query.filter(SpotlightFinding.vuln_finding_id.in_(chunk)),
+            risk.risk_id)
+        released += release_splashtop(
+            SplashtopVulnerability.query.filter(
+                SplashtopVulnerability.vuln_finding_id.in_(chunk)),
+            risk.risk_id)
+    still_open = 0
+    for f in findings:
+        if f.status != "Remediated":
+            still_open += 1
+        label = " | ".join(p for p in (f.cve_id, f.vulnerable_product) if p) or "finding"
+        log_audit(risk, current_user, "updated",
+                  {"Vulnerability finding removed": (f"{label} ({f.status or 'no status'})", None)})
+        db.session.delete(f)
+    return len(findings), still_open, released
+
+
 @risks_bp.route("/<int:risk_pk>/vulnerability/<int:vuln_pk>/delete", methods=["POST"])
 @operator_required
 def delete_vulnerability(risk_pk, vuln_pk):
     risk = db.get_or_404(Risk, risk_pk)
     _require_edit_rights(risk)
     finding = VulnerabilityFinding.query.filter_by(id=vuln_pk, risk_id=risk.id).first_or_404()
-    cve = finding.cve_id
-    from app.models_spotlight import SpotlightFinding
-    from app.spotlight.elevate import release_findings
-    released = release_findings(
-        SpotlightFinding.query.filter(SpotlightFinding.vuln_finding_id == finding.id),
-        risk.risk_id)
-    from app.models_splashtop import SplashtopVulnerability
-    from app.splashtop.elevate import release as release_splashtop
-    released += release_splashtop(
-        SplashtopVulnerability.query.filter(
-            SplashtopVulnerability.vuln_finding_id == finding.id),
-        risk.risk_id)
-    db.session.delete(finding)
-    log_audit(risk, current_user, "updated", {"vulnerability_finding": (cve or "removed", None)})
+    _, _, released = _remove_vulnerabilities(risk, [finding])
     db.session.commit()
     flash("Vulnerability finding removed."
           + (" Its finding is back in the ingest queue as New." if released else ""),
           "success")
     return redirect(url_for("risks.detail", risk_pk=risk.id))
+
+
+@risks_bp.route("/<int:risk_pk>/vulnerabilities/remove", methods=["POST"])
+@operator_required
+def remove_vulnerabilities(risk_pk):
+    """Bulk version of delete_vulnerability: the rows ticked on the risk page.
+
+    Ids that are not this risk's rows are ignored rather than trusted.
+    """
+    risk = db.get_or_404(Risk, risk_pk)
+    _require_edit_rights(risk)
+    ids = {int(v) for v in request.form.getlist("vuln_ids") if v.isdigit()}
+    findings = (VulnerabilityFinding.query
+                .filter(VulnerabilityFinding.risk_id == risk.id,
+                        VulnerabilityFinding.id.in_(ids or [-1]))
+                .all())
+    if not findings:
+        flash("No findings were selected.", "warning")
+        return redirect(url_for("risks.detail", risk_pk=risk.id) + "#vuln-findings")
+    removed, still_open, released = _remove_vulnerabilities(risk, findings)
+    db.session.commit()
+    msg = f"Removed {removed} finding{'s' if removed != 1 else ''} from {risk.risk_id}."
+    if still_open:
+        msg += (f" {still_open} {'was' if still_open == 1 else 'were'} still Open, "
+                "not Remediated.")
+    if released:
+        msg += f" {released} went back to the ingest queue as New."
+    flash(msg, "success")
+    return redirect(url_for("risks.detail", risk_pk=risk.id) + "#vuln-findings")
 
 
 @risks_bp.route("/<int:risk_pk>/decision-request")
