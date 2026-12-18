@@ -253,7 +253,7 @@ Which fields go in the ticket is set by your administrator. Threat text, hosts, 
 
 ## 5. Reports
 
-Navigate to **Reports** in the left sidebar. All the reports and the Excel export are available to all roles. The three vulnerability reports (Remediation Leverage, Vulnerability Aging, Process Health) appear once Spotlight, Splashtop, or Jamf is configured. Click the **Reports** heading to collapse or expand the list; the sidebar remembers your choice in that browser, and the list always opens when you are on a report.
+Navigate to **Reports** in the left sidebar. All the reports and the Excel export are available to all roles. The four vulnerability reports (New Findings, Remediation Leverage, Vulnerability Aging, Process Health) appear once Spotlight, Splashtop, or Jamf is configured. Click the **Reports** heading to collapse or expand the list; the sidebar remembers your choice in that browser, and the list always opens when you are on a report.
 
 ### Briefing
 
@@ -296,6 +296,16 @@ The reward score is printed on the page. Every open finding the fix would close 
 Fixes overlap. A finding that lists two fixes counts under both, so the rows do not add up to the totals at the top. The "share of score" figure counts each finding once.
 
 Narrow the list with **Scope** (servers or workstations) and **Internet-facing only**, sort by any underlined column, and use **Export CSV** for the full list. Operators see **Elevate** on fixes that are not on the register; it opens the same pre-filled risk form as the Spotlight queue. A fix with no name yet shows its ID and product until the next Spotlight sync names it. Splashtop is not on this page, because its API reports CVEs by count, not by host or fix.
+
+### New Findings
+
+What the last ingest brought in that we had not seen before. By default the page reads each source's latest finished sync, start to finish; the buttons across the top switch to the last 24 hours, 7 days, or 30 days. New means new to Skerry: the first time a sync stored the row, not the CVE's publish date.
+
+- **Spotlight** groups new host-and-CVE findings by CVE. A **First sighting** badge marks a CVE no host here has carried before; everything else is a known CVE reaching more hosts. A CVE someone deleted from the queue earlier is not a first sighting. The table runs KEV first, then exploits in active use, then first sightings, then severity, and shows how many new hosts are internet-facing, the fix, and any register risk.
+- **Splashtop** lists CVEs new to the team, with the affected computer count Splashtop reports.
+- **Jamf** lists Macs failing a check for the first time, by check.
+
+Two warnings appear when they apply. A sync that stopped short (partial) may have missed findings. A window that reaches back to a source's very first sync is a baseline, because everything that sync stored reads as new. Reopened findings are not counted; Spotlight reopens are on Process Health. **CSV** downloads every new row across all three sources, one per finding.
 
 ### Vulnerability Aging
 

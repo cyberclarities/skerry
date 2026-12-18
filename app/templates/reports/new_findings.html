@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from "ingest/_badges.html" import severity, state %}
+{% block title %}New Findings · Skerry{% endblock %}
+{% block breadcrumb %}Reports &rsaquo; New Findings{% endblock %}
+
+{% macro window_note(w) %}
+  {% if w.run %}
+    Sync started {{ w.run.started_at.strftime('%Y-%m-%d %H:%M') }} UTC, finished {{ w.run.finished_at.strftime('%H:%M') }}{% if w.run.trigger %} ({{ w.run.trigger }}){% endif %}.
+  {% else %}
+    Since {{ w.start.strftime('%Y-%m-%d %H:%M') }} UTC. Latest sync {{ w.latest.started_at.strftime('%Y-%m-%d %H:%M') }} UTC.
+  {% endif %}
+{% endmacro %}
+
+{% macro caveats(w) %}
+  {% if w.run and w.run.status == 'partial' %}
+  <div class="alert alert-warning small py-2 mb-2">This sync stopped short. Findings past that point weren't seen, so this list may be missing some.</div>
+  {% endif %}
+  {% if w.baseline %}
+  <div class="alert alert-info small py-2 mb-2">This window reaches back to the first sync from this source. Everything that sync stored reads as new, but most of it was already there. Treat it as a baseline, not news.</div>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-1">
+  <h5 class="fw-bold mb-0">New Findings</h5>
+  <div class="d-flex flex-wrap gap-2">
+    <div class="btn-group btn-group-sm" role="group">
+      {% for key, label in periods.items() %}
+      <a href="{{ url_for('reports.new_findings', period=key) }}" class="btn btn-outline-secondary {{ 'active' if key == period }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% if d.sources %}
+    <a href="{{ url_for('reports.new_findings', period=period, format='csv') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> CSV</a>
+    {% endif %}
+  </div>
+</div>
+<p class="text-muted small mb-3" style="max-width:62rem">
+  What we stored for the first time, by source. New means new to us: the first time Skerry saw it, not the day the CVE was published.
+  A <span class="badge bg-dark">First sighting</span> is a CVE no host here has carried before. Everything else is a known CVE reaching more hosts.
+  Reopened findings aren't counted here; Spotlight reopens are on <a href="{{ url_for('reports.process_health') }}">Process Health</a>.
+</p>
+
+{% if not d.sources %}
+<div class="card shadow-sm"><div class="card-body text-muted small">
+  No source has finished a sync yet. Once Spotlight, Splashtop, or Jamf completes one, this page lists what it brought in.
+</div></div>
+{% endif %}
+
+{# -- Spotlight -------------------------------------------------------------- #}
+{% set s = d.spotlight %}
+{% if s %}
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+    <h6 class="fw-semibold mb-1">Spotlight</h6>
+    <span class="small text-muted">{{ window_note(s.window) }}</span>
+  </div>
+  {{ caveats(s.window) }}
+
+  <div class="row g-2 mb-3">
+    {% set cards = [
+      ('{:,}'.format(s.findings), 'New findings (host + CVE)', ''),
+      ('{:,}'.format(s.new_to_estate), 'CVEs new to the estate', 'text-danger' if s.new_to_estate else 'text-success'),
+      ('{:,}'.format(s.kev), 'CISA KEV CVEs', 'text-danger' if s.kev else 'text-success'),
+      ('{:,}'.format(s.actively_used), 'Exploit actively used', 'text-danger' if s.actively_used else 'text-success'),
+      ('{:,}'.format(s.internet), 'On internet-facing hosts', 'text-warning' if s.internet else 'text-success'),
+      ('{:,}'.format(s.new_hosts), 'New hosts seen', ''),
+    ] %}
+    {% for value, label, colour in cards %}
+    <div class="col-6 col-md-2">
+      <div class="card kpi-card h-100"><div class="card-body py-2">
+        <div class="kpi-value {{ colour }}">{{ value }}</div>
+        <div class="kpi-label">{{ label }}</div>
+      </div></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if s.rows %}
+  <p class="small text-muted mb-2">
+    {{ '{:,}'.format(s.cves) }} CVE{{ 's' if s.cves != 1 }}, {{ '{:,}'.format(s.open) }} still open, {{ '{:,}'.format(s.in_new) }} still waiting in New.
+    Ordered KEV first, then exploits in active use, then first sightings, then severity.
+  </p>
+  <div class="table-responsive">
+  <table class="table table-sm small align-middle mb-0">
+    <thead><tr>
+      <th>CVE</th><th>Severity</th><th>Exploit</th>
+      <th class="text-end" title="Hosts this CVE was newly found on in the window">New hosts</th>
+      <th class="text-end" title="Of those, still open now">Open</th>
+      <th class="text-end" title="Open on internet-facing hosts">Internet</th>
+      <th>Hosts</th><th>Product</th><th>Fix</th><th>Register</th>
+    </tr></thead>
+    <tbody>
+      {% for r in s.rows %}
+      <tr>
+        <td class="text-nowrap">
+          {% if r.cve_id %}<a href="{{ url_for('ingest.cve_detail', cve_id=r.cve_id) }}" class="text-decoration-none fw-semibold">{{ r.cve_id }}</a>{% else %}—{% endif %}
+          {% if r.kev %}<span class="badge bg-danger" title="CISA Known Exploited Vulnerabilities{% if r.cisa_due %}, due {{ r.cisa_due }}{% endif %}">KEV</span>{% endif %}
+          {% if r.new_to_estate %}<span class="badge bg-dark" title="No host here has carried this CVE before">First sighting</span>{% endif %}
+          {% if r.published %}<div class="text-muted" style="font-size:.75rem">Published {{ r.published }}</div>{% endif %}
+        </td>
+        <td>{{ severity(r.severity) }}{% if r.base_score %} <span class="text-muted">{{ r.base_score }}</span>{% endif %}</td>
+        <td class="{{ 'text-danger fw-semibold' if r.exploit_status == 90 }}">{{ r.exploit_label }}{% if r.exprt %}<div class="text-muted" style="font-size:.75rem">ExPRT {{ r.exprt|capitalize }}</div>{% endif %}</td>
+        <td class="text-end">{{ r.findings }}</td>
+        <td class="text-end">{{ r.open }}</td>
+        <td class="text-end {{ 'text-warning fw-semibold' if r.internet }}">{{ r.internet or '—' }}</td>
+        <td style="min-width:170px;max-width:240px">
+          {% for h in r.hosts %}<span class="text-nowrap">{% if h.aid %}<a href="{{ url_for('ingest.host_detail', aid=h.aid) }}" class="text-decoration-none">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}{% if h.internet %} <i class="bi bi-globe2 text-warning" title="Internet-facing"></i>{% endif %}{{ "," if not loop.last }}</span> {% endfor %}{% if r.more_hosts %} and {{ r.more_hosts }} more{% endif %}
+        </td>
+        <td class="text-truncate" style="max-width:150px" title="{{ r.products|join(', ') }}">{{ r.products[0] if r.products else '—' }}{% if r.products|length > 1 %} <span class="text-muted">+{{ r.products|length - 1 }}</span>{% endif %}</td>
+        <td class="text-truncate" style="max-width:170px" title="{{ r.fix or '' }}">{{ r.fix or '—' }}</td>
+        <td class="text-nowrap">
+          {% for k in r.risks %}<a href="{{ url_for('risks.detail', risk_pk=k.pk) }}" class="text-decoration-none">{{ k.ref }}</a>{{ ", " if not loop.last }}{% else %}{% if r.in_new %}<span class="text-muted">{{ r.in_new }} in New</span>{% else %}—{% endif %}{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <a href="{{ url_for('ingest.index') }}" class="small">Open the Spotlight queue</a>
+  {% else %}
+  <p class="small text-muted mb-0">Nothing new from Spotlight in this window.</p>
+  {% endif %}
+</div></div>
+{% endif %}
+
+{# -- Splashtop -------------------------------------------------------------- #}
+{% set t = d.splashtop %}
+{% if t %}
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+    <h6 class="fw-semibold mb-1">Splashtop</h6>
+    <span class="small text-muted">{{ window_note(t.window) }}</span>
+  </div>
+  {{ caveats(t.window) }}
+  {% if t.rows %}
+  <p class="small text-muted mb-2">
+    {{ t.total }} CVE{{ 's' if t.total != 1 }} new to the team{% if t.kev %}, {{ t.kev }} on the CISA KEV list{% endif %}.
+    Splashtop reports a count of affected computers, not which ones.
+  </p>
+  <table class="table table-sm small align-middle mb-0">
+    <thead><tr><th>CVE</th><th>Severity</th><th>Splashtop risk</th><th class="text-end">Computers</th><th>Remediation</th><th>State</th><th>Triage</th></tr></thead>
+    <tbody>
+      {% for v in t.rows %}
+      <tr>
+        <td class="text-nowrap"><a href="{{ url_for('splashtop.cve_detail', cve_id=v.cve_id) }}" class="text-decoration-none fw-semibold">{{ v.cve_id }}</a>
+          {% if v.in_cisa_kev %}<span class="badge bg-danger">KEV</span>{% endif %}</td>
+        <td>{{ severity(v.cvss_level) }}{% if v.cvss %} <span class="text-muted">{{ v.cvss }}</span>{% endif %}</td>
+        <td>{{ v.risk_level_title or '—' }}</td>
+        <td class="text-end">{{ v.computers_count or 0 }}</td>
+        <td>{{ v.remediation_status_label or '—' }}{% if v.remediation_deadline %} <span class="text-muted">by {{ v.remediation_deadline }}</span>{% endif %}</td>
+        <td>{{ v.state|capitalize }}</td>
+        <td>{{ state(v.ingest_state) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if t.total > t.rows|length %}<p class="small text-muted mb-0 mt-1">Showing {{ t.rows|length }} of {{ t.total }}. The CSV has all of them.</p>{% endif %}
+  {% else %}
+  <p class="small text-muted mb-0">Nothing new from Splashtop in this window.</p>
+  {% endif %}
+</div></div>
+{% endif %}
+
+{# -- Jamf ------------------------------------------------------------------- #}
+{% set j = d.jamf %}
+{% if j %}
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+    <h6 class="fw-semibold mb-1">Jamf posture</h6>
+    <span class="small text-muted">{{ window_note(j.window) }}</span>
+  </div>
+  {{ caveats(j.window) }}
+  {% if j.checks %}
+  <p class="small text-muted mb-2">Macs failing a check for the first time. A Mac that passed and fails again reopens its old row, so it won't show here.</p>
+  <div class="row g-3">
+    {% for c in j.checks %}
+    <div class="col-lg-4">
+      <div class="fw-semibold small mb-1">{{ c.label }} <span class="text-muted fw-normal">{{ c.count }} new, {{ c.open }} still failing</span></div>
+      <table class="table table-sm small mb-0">
+        <tbody>
+          {% for m in c.macs %}
+          <tr class="{{ 'text-muted' if not m.open }}"><td>{{ m.computer }}</td><td class="text-truncate" style="max-width:160px">{{ m.detail or '' }}</td><td class="text-end">{{ state(m.triage) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if c.more %}<p class="small text-muted mb-0">and {{ c.more }} more.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <a href="{{ url_for('jamf.index') }}" class="small d-inline-block mt-2">Open the Jamf queue</a>
+  {% else %}
+  <p class="small text-muted mb-0">No Mac newly failing a check in this window.</p>
+  {% endif %}
+</div></div>
+{% endif %}
+{% endblock %}

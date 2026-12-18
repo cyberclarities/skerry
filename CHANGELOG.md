@@ -5,6 +5,18 @@ kept in `app/version.py`; see that file for how to release a new one.
 
 ## Unreleased
 
+### New Findings report (new)
+- **Reports > New Findings** shows what each source's latest sync stored
+  for the first time, or the last 24 hours, 7 days, or 30 days. Spotlight
+  findings are grouped by CVE, and a CVE no host has carried before is
+  marked as a first sighting, apart from a known CVE spreading to new
+  hosts. Splashtop shows CVEs new to the team; Jamf shows Macs newly
+  failing a check. KEV and actively exploited CVEs sort first.
+- The page says when a sync was partial, and when a window reaches a
+  source's first sync, so a baseline is not read as news.
+- CSV export of every new row across the three sources.
+- Read-only. No schema change.
+
 ### Security (OWASP review, REVIEW-2026-12-17.md)
 - **Request size cap.** Request bodies over 2 MB are refused with a 413
   page before they are read. Before, anyone who could reach the sign-in page

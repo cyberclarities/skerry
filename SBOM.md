@@ -57,6 +57,7 @@
 | app/assurance.py | Business logic | What needs attention in the register: unproven controls, reviews past due, acceptances due |
 | app/briefing.py | Business logic | The Briefing (Cyber Risk Briefing): the brief and Go deeper, built live from the register |
 | app/vuln_reports.py | Business logic | Remediation Leverage, Vulnerability Aging, and Process Health reports; read-only |
+| app/new_findings.py | Business logic | New Findings report: what each source's latest sync stored for the first time; read-only |
 | app/snapshots.py | Business logic | The daily register snapshot: one row of counts per day |
 | app/action_request.py | Business logic | Builds the docxtpl render context for the per-risk Risk Action Request (.docx) |
 | app/seed.py | Seed data | NIST CSF 2.0 subcategory data, default lookup values |
@@ -340,6 +341,7 @@ and are invisible to container image scanners. Track them separately.
 | 2026-11-24 | Skerry's own license changed from MIT to PolyForm-Noncommercial-1.0.0, with commercial use under a separate paid license (`COMMERCIAL.md`). No dependency change. |
 | 2026-12-17 | Application components table brought up to date: added the Splashtop, Jamf, briefing, assurance, snapshot, mail, ticketing, settings, and vulnerability report modules, the templates folder, and the SBOM build script and hook, none of which were listed. Added `tests/test_sbom.py` so the table cannot fall behind again. No dependency change. |
 | 2026-12-17 | Authenticator sign-in for local accounts (REVIEW-2026-12-17.md 2.3). Added segno 1.6.6 (BSD-3-Clause, no dependencies) for the setup QR code. cryptography 50.0.2, already in the image through Authlib, is now pinned directly because `app/mfa.py` uses it; it moves from section 4 to section 3. No other package changed in `requirements.lock`. Added `app/mfa.py` and `app/routes/account_routes.py`. |
+| 2026-12-18 | Added `app/new_findings.py`, the New Findings report. No dependency change. |
 ---
 
 *A machine-readable SPDX 2.3 JSON version of this document is kept at

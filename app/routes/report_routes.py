@@ -5,6 +5,7 @@ from datetime import date
 from flask import Blueprint, Response, current_app, render_template, request
 from flask_login import login_required
 from app import assurance
+from app import new_findings as nf
 from app import vuln_reports as vr
 from app.models import Risk, TrendLog, NISTCSFReference
 from app.scoring import CONTROL_EFFECTIVENESS_LABELS
@@ -257,3 +258,40 @@ def process_health():
         fix_label=vr.fix_label,
         max_selection=MAX_SELECTION,
     )
+
+
+@reports_bp.route("/new-findings")
+@login_required
+def new_findings():
+    """New Findings: what each source's latest sync (or a recent window)
+    stored for the first time. New CVEs, CVEs spreading to new hosts, new
+    Splashtop CVEs, and Macs newly failing a Jamf check."""
+    period = request.args.get("period", "last")
+    if period not in nf.PERIODS:
+        period = "last"
+    data = nf.report(period)
+
+    if request.args.get("format") == "csv":
+        buf = io.StringIO()
+        out = csv.writer(buf)
+        out.writerow(["Source", "Asset", "CVE / Check", "Severity", "CISA KEV",
+                      "Exploit status", "Product / Detail", "Fix", "First seen by Skerry (UTC)",
+                      "Open now", "Internet-facing", "Triage state", "New to estate",
+                      "Register risk"])
+
+        def yn(value):
+            return "" if value is None else ("Yes" if value else "No")
+
+        for r in nf.detail_rows(data):
+            out.writerow([r["source"], _csv_text(r["asset"]), _csv_text(r["item"]),
+                          r["severity"] or "", yn(r["kev"]), r["exploit"] or "",
+                          _csv_text(r["product"]), _csv_text(r["fix"]),
+                          r["first_seen"].strftime("%Y-%m-%d %H:%M") if r["first_seen"] else "",
+                          yn(r["open"]), yn(r["internet"]), r["triage"] or "",
+                          yn(r["new_to_estate"]), _csv_text(r["risks"])])
+        name = f"new-findings-{period}-{date.today().isoformat()}.csv"
+        return Response(buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    return render_template("reports/new_findings.html", d=data, period=period,
+                           periods=nf.PERIODS, hosts_shown=nf.HOSTS_SHOWN)
