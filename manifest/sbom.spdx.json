@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "skerry-1.11.2",
-  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.11.2-0b2765a4-f667-4b6c-a0bd-c8bfe8fd8bb5",
+  "name": "skerry-1.12",
+  "documentNamespace": "https://spdx.org/spdxdocs/skerry-1.12-4dd02194-d1c0-4866-9fde-1ce7e1113843",
   "creationInfo": {
-    "created": "2026-12-17T20:35:24Z",
+    "created": "2026-12-18T16:07:51Z",
     "creators": [
       "Organization: CyberClarities",
       "Tool: skerry-build_spdx_sbom"
@@ -33,7 +33,7 @@
       "licenseConcluded": "PolyForm-Noncommercial-1.0.0",
       "licenseDeclared": "PolyForm-Noncommercial-1.0.0",
       "copyrightText": "NOASSERTION",
-      "versionInfo": "1.11.2",
+      "versionInfo": "1.12",
       "primaryPackagePurpose": "APPLICATION",
       "comment": "Flask risk register. Commercial use under a separate license (COMMERCIAL.md)."
     },
