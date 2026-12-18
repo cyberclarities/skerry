@@ -3,7 +3,14 @@
 Each release, newest first. The version shown under the logo in the app is
 kept in `app/version.py`; see that file for how to release a new one.
 
-## Unreleased
+## 1.12 (2026-12-18)
+
+### Command-line backup (new)
+- `scripts/backup.sh` backs up the database from the Docker host into
+  `~/backups`, running or stopped. The copy is taken with SQLite's backup
+  API, integrity-checked, and written mode 600. `--keep DAYS` prunes the
+  tool's own older backups; `--quiet` is for cron. Fails with a non-zero
+  exit. ADMIN_GUIDE.md 9.2 and 9.3 now use it in place of the one-liners.
 
 ### Bulk removal of vulnerability rows (new)
 - On a risk page, Operators who can edit the risk and Admins can tick

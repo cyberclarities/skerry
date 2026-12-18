@@ -1,6 +1,6 @@
 # Skerry Administrator Guide
 
-**Version:** 1.11.2  
+**Version:** 1.12  
 **Platform:** Flask 3.1 · Gunicorn 26 · Caddy 2.11 · SQLite · Docker Compose  
 **Audience:** IT administrators responsible for deployment, maintenance, and user access
 
@@ -853,43 +853,55 @@ The volume is named after the install folder. `docker volume ls | grep caddy_dat
 
 **Upgrade backups.** Every run of `scripts/upgrade.sh` writes a folder, `backups/upgrade_STAMP/`, holding the database, Caddy's CA, and `env.backup`, a copy of `.env` with every secret in it (mode 600). Those copies are what make a rollback possible. But they sit on the same host as what they protect, so they do not replace the off-host backups in this section. Copy them off the host on the same schedule, and clear old ones ([`UPGRADE.md`](UPGRADE.md), section 9). `backups/` is excluded from git and from the image build.
 
-### 9.2 Manual Database Backup
+### 9.2 Backing Up from the Host
 
-From the application: **Admin → Settings → Database → Download .db file**
-
-The file downloads as `risk_register_YYYYMMDD_HHMMSS.db`. Move it off the host.
-
-From the host, use SQLite's backup function through the running container. It takes a consistent copy even while the app is writing:
+`scripts/backup.sh` takes a copy of the database from outside the container and writes it to `~/backups`:
 
 ```bash
-mkdir -p ./data/backups
-docker compose exec -T web python3 -c "import sqlite3,sys; s=sqlite3.connect('/app/data/risk_register.db'); d=sqlite3.connect(sys.argv[1]); s.backup(d); d.close()" /app/data/backups/risk_register_$(date +%Y%m%d_%H%M%S).db
+cd /opt/skerry
+scripts/backup.sh
 ```
 
-The copy lands in `./data/backups/` on the host. Move it off the host.
+```
+02:00:01  Backed up /app/data/risk_register.db from the running container.
+02:00:02  Wrote /home/skerry/backups/skerry_risk_register_20261218_020001.db (48M, integrity ok, 24 tables).
+```
 
-Do not back up with a plain `cp` while the stack is running. The database runs in SQLite's default rollback-journal mode, not WAL, so a copy taken mid-write can be inconsistent. A nightly Spotlight sync writes for minutes at a time, and the daily snapshot writes shortly after midnight UTC. A `cp` is safe only with the stack stopped.
+What it does:
 
-### 9.3 Automated Host-Level Backup
+- **Consistent while the app is writing.** It runs SQLite's backup API inside the web container, the same method as **Download .db file** and `upgrade.sh`, then copies the result out. If the stack is stopped, it runs the same image against the data folder instead.
+- **Checked before it is kept.** The copy must pass SQLite's integrity check and contain tables. It is written under a temporary name and renamed only after it passes, so a file in `~/backups` with the tool's name is always a whole, checked backup.
+- **Private.** The file is mode 600 and `~/backups` mode 700. It holds password hashes, encrypted authenticator keys, and every stored finding.
+- **Fails loudly.** Any problem prints `BACKUP FAILED` and exits non-zero, so cron mail or a monitor catches it.
 
-Create the backup directory and a cron job:
+Options:
+
+| Option | Effect |
+|---|---|
+| `--dest DIR` | Write somewhere other than `~/backups` |
+| `--keep DAYS` | After a good backup, delete this tool's backups in the destination older than DAYS. Other files there are left alone |
+| `--quiet` | Print nothing unless something fails |
+
+Run it as a user who can run `docker`. Under `sudo`, `~/backups` means the home of the user who ran `sudo`, and the file is handed back to them. It reads `DATABASE_URL` from `.env` and backs up SQLite under `/app/data` only.
+
+A backup restores only with the same `SECRET_KEY`; otherwise every local user's authenticator needs a reset (4.7). Keep `.env` backed up separately (9.1). To restore, use **Import & Replace** (9.4, Section 12).
+
+From the application, **Admin → Settings → Database → Download .db file** does the same for a one-off copy.
+
+Do not back up with a plain `cp` while the stack is running. The database runs in SQLite's default rollback-journal mode, not WAL, so a copy taken mid-write can be inconsistent. A nightly Spotlight sync writes for minutes at a time, and the daily snapshot writes shortly after midnight UTC.
+
+### 9.3 Scheduled Backups
+
+Add a cron job for the user who owns the install (`crontab -e`):
 
 ```bash
-mkdir -p /opt/skerry/data/backups
-
-crontab -e
-# Add (one line):
-0 2 * * * cd /opt/skerry && docker compose exec -T web python3 -c "import sqlite3,sys; s=sqlite3.connect('/app/data/risk_register.db'); d=sqlite3.connect(sys.argv[1]); s.backup(d); d.close()" /app/data/backups/risk_register_$(date +\%Y\%m\%d).db
+# Nightly at 02:00, keep 30 days
+0 2 * * * /opt/skerry/scripts/backup.sh --quiet --keep 30
 ```
 
 Avoid 05:30, when the nightly Spotlight sync runs by default; the backup still works, but it waits on the sync's writes.
 
-Rotate old backups to prevent disk fill, and copy them off the host on your own schedule:
-
-```bash
-# Keep 30 days
-0 3 * * * find /opt/skerry/data/backups -name "*.db" -mtime +30 -delete
-```
+`~/backups` is still on the Docker host. Copy it off the host on your own schedule; a backup that dies with the server does not help.
 
 ### 9.4 Import-Generated Backups
 
@@ -992,7 +1004,7 @@ Check available space on the host:
 ```bash
 df -h /opt/skerry
 du -sh /opt/skerry/data/
-du -sh /opt/skerry/data/backups/
+du -sh ~/backups/                 # scripts/backup.sh
 du -sh /opt/skerry/backups/
 docker image ls skerry-rollback/web
 docker system df

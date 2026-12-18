@@ -5,7 +5,7 @@
 **Data License:** CC0-1.0
 **Document Namespace:** skerry-sbom-v4
 **Document Created:** 2026-07-08
-**Document Updated:** 2026-11-09
+**Document Updated:** 2026-12-18
 **Creator:** Organization: CyberClarities
 **Creator Tool:** `uv pip compile --universal --python-version 3.12 --generate-hashes` (requirements.lock), plus distribution metadata from PyPI
 
@@ -31,7 +31,7 @@
 | Field | Value |
 |---|---|
 | **PackageName** | skerry |
-| **PackageVersion** | 1.11.2 |
+| **PackageVersion** | 1.12 |
 | **PackageSupplier** | Organization: CyberClarities |
 | **PackageHomePage** | internal |
 | **PackageLicenseDeclared** | PolyForm-Noncommercial-1.0.0 |
@@ -90,6 +90,7 @@
 | scripts/build_supporting_evidence_template.py | Build script | Generates the Supporting Evidence .docx template consumed by docxtpl |
 | scripts/build_spdx_sbom.py | Build script | Builds `manifest/sbom.spdx.json` from the lock file, templates, and Dockerfile. Does not write this file |
 | scripts/git-hooks/pre-commit | Host script | Runs `build_spdx_sbom.py` on every commit and stages the JSON when dependencies changed |
+| scripts/backup.sh | Host script | Takes a consistent, integrity-checked copy of the database from outside the container into `~/backups`. Runs on the Docker host; not in the image |
 | scripts/upgrade.sh | Host script | Backs up, rebuilds on fresh base images, verifies, and rolls back an install. Runs on the Docker host; not in the image |
 | docker-entrypoint.sh | Container entrypoint | Gives `/app/data` to the app user, then drops from root before Gunicorn starts |
 | run.py | Entrypoint | Gunicorn WSGI entrypoint |
@@ -342,6 +343,7 @@ and are invisible to container image scanners. Track them separately.
 | 2026-12-17 | Application components table brought up to date: added the Splashtop, Jamf, briefing, assurance, snapshot, mail, ticketing, settings, and vulnerability report modules, the templates folder, and the SBOM build script and hook, none of which were listed. Added `tests/test_sbom.py` so the table cannot fall behind again. No dependency change. |
 | 2026-12-17 | Authenticator sign-in for local accounts (REVIEW-2026-12-17.md 2.3). Added segno 1.6.6 (BSD-3-Clause, no dependencies) for the setup QR code. cryptography 50.0.2, already in the image through Authlib, is now pinned directly because `app/mfa.py` uses it; it moves from section 4 to section 3. No other package changed in `requirements.lock`. Added `app/mfa.py` and `app/routes/account_routes.py`. |
 | 2026-12-18 | Added `app/new_findings.py`, the New Findings report. No dependency change. |
+| 2026-12-18 | Release 1.12. Dependencies as recorded on 2026-12-17; no change since. Added `scripts/backup.sh`. |
 ---
 
 *A machine-readable SPDX 2.3 JSON version of this document is kept at

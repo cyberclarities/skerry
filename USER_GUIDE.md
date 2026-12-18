@@ -1,6 +1,6 @@
 # Skerry User Guide
 
-**Version:** 1.11.2  
+**Version:** 1.12  
 **Platform:** Skerry, at the address your administrator gives you  
 **Audience:** Everyone with an account: Viewer, Operator, and Admin
 
